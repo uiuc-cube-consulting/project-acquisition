@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-24T00:45:41+00:00",
+  "generated_at": "2026-12-01T03:47:55+00:00",
   "campaign": {
     "start": "2026-08-18",
     "sent": 515,
@@ -1789,7 +1789,7 @@
   "window": {
     "first_send": "2026-06-21",
     "last_send": "2026-11-05",
-    "weekdays": 112
+    "weekdays": 117
   },
   "headline": {
     "emails_sent": 1006,
@@ -1800,10 +1800,10 @@
     "follow_ups_sent": 5,
     "last_7": 0,
     "prior_7": 0,
-    "last_30": 53,
+    "last_30": 42,
     "active_days": 80,
     "avg_per_active_day": 12.6,
-    "day_coverage": 0.7142857142857143,
+    "day_coverage": 0.6837606837606838,
     "alumni_share": 0.44155844155844154
   },
   "reply": {
@@ -1966,10 +1966,10 @@
     "delivered_rate": 0.9410589410589411
   },
   "apollo": {
-    "find_rate": 0.4060790273556231,
+    "find_rate": 0.4218289085545723,
     "basis": "runs",
-    "attempted": 1645,
-    "found": 668,
+    "attempted": 1695,
+    "found": 715,
     "lookup_breakdown": [
       {
         "label": "Email found",
@@ -1989,11 +1989,11 @@
     ],
     "alumni_rows": 612,
     "discovery_leads": 562,
-    "runs_logged": 71,
+    "runs_logged": 74,
     "bounced": 59,
     "bounce_rate": 0.058941058941058944,
     "deliverable_rate": 0.9410589410589411,
-    "usable_rate": 0.38214429946952744
+    "usable_rate": 0.3969658659924147
   },
   "funnel": [
     {
@@ -2170,6 +2170,12 @@
       {
         "week_start": "2026-11-23",
         "label": "Nov 23",
+        "sent": 0,
+        "drafted": 0
+      },
+      {
+        "week_start": "2026-11-30",
+        "label": "Nov 30",
         "sent": 0,
         "drafted": 0
       }
@@ -2512,7 +2518,7 @@
         "count": 2
       }
     ],
-    "suppressed": 2
+    "suppressed": 3
   },
   "companies": {
     "distinct": 910,
@@ -2546,7 +2552,11 @@
         "count": 5
       },
       {
-        "label": "HealthScape Advisors",
+        "label": "bp",
+        "count": 4
+      },
+      {
+        "label": "HealthScape Advisors, a Chartis Company",
         "count": 4
       },
       {
@@ -2554,19 +2564,15 @@
         "count": 4
       },
       {
-        "label": "bp",
-        "count": 4
+        "label": "Grainger",
+        "count": 3
       },
       {
-        "label": "Starcom",
+        "label": "Capital One",
         "count": 3
       },
       {
         "label": "Goldman Sachs",
-        "count": 3
-      },
-      {
-        "label": "Northern Trust",
         "count": 3
       }
     ]
@@ -2747,23 +2753,23 @@
         "count": 5
       },
       {
-        "label": "Huron",
-        "count": 4
-      },
-      {
         "label": "bp",
         "count": 4
       },
       {
-        "label": "Starcom",
-        "count": 3
-      },
-      {
-        "label": "RSM US LLP",
-        "count": 3
+        "label": "Huron",
+        "count": 4
       },
       {
         "label": "HealthScape Advisors, a Chartis Company",
+        "count": 3
+      },
+      {
+        "label": "Grainger",
+        "count": 3
+      },
+      {
+        "label": "Capital One",
         "count": 3
       },
       {
@@ -2780,8 +2786,8 @@
     "bench_ready": 0,
     "bench_unlooked": 4,
     "projected_contacts": 1,
-    "daily_pace": 2.4,
-    "business_days_left": 0.4,
+    "daily_pace": 1.9,
+    "business_days_left": 0.5,
     "awaiting_approval": 4,
     "approved_unsent": 1,
     "stale_follow_up_drafts": 167
