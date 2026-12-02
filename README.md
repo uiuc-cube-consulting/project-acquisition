@@ -709,3 +709,14 @@ window; a journal needs durable storage and recovery rules, and SMTP still has
 an ambiguous acceptance boundary. Those changes are outside this batching fix.
 Missing Leads rows are reported as unrecorded even when the other Leads updates
 succeed; summary pending counts appear as `unknown` if the post-send read fails.
+
+### Failed draft retries
+
+Send retries temporary failures up to `MAX_SEND_ATTEMPTS` (default 3).
+Drafts records failed sends in the appended `send_attempts` column. Run
+`bootstrap` to add this column to an existing Sheet before sending.
+Permanent recipient rejections use a `permanent:` error prefix and stop
+immediately. Drafts marked `skipped:` also stay out of the send queue.
+After correcting a failed draft, clear its `send_error` and reset
+`send_attempts` to 0 to make it eligible again. The send summary reports
+how many drafts reached the retry limit during that run.

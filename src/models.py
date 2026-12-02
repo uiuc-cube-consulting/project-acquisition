@@ -78,6 +78,7 @@ class Draft(BaseModel):
     approved: bool = False
     sent_at: Optional[datetime] = None
     send_error: Optional[str] = None
+    send_attempts: int = 0
     message_id: Optional[str] = None
     is_follow_up: bool = False
     in_reply_to: Optional[str] = None  # Message-ID of the original send (for threading)

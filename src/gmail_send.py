@@ -30,6 +30,18 @@ SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 465
 
 
+def is_permanent_recipient_error(error: Exception) -> bool:
+    """Only recipient/address failures are final; transport/auth errors may recover."""
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        return bool(error.recipients) and all(
+            500 <= code < 600 for code, _ in error.recipients.values()
+        )
+    return isinstance(error, ValueError) and any(
+        term in str(error).lower()
+        for term in ("invalid address", "invalid email", "malformed address")
+    )
+
+
 def build_message(
     to: str,
     subject: str,

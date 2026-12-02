@@ -26,7 +26,7 @@ from typing import Iterable
 import gspread
 from google.oauth2.service_account import Credentials
 
-from .env import env_str
+from .env import env_int, env_str
 from .models import Draft, Lead, LeadStatus
 
 log = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ LEADS_HEADERS = [
 DRAFTS_HEADERS = [
     "prepared_at", "lead_email", "template_used", "subject", "body",
     "approved", "sent_at", "send_error", "message_id",
-    "is_follow_up", "in_reply_to",
+    "is_follow_up", "in_reply_to", "send_attempts",
 ]
 
 HOT_LEADS_HEADERS = [
@@ -515,7 +515,13 @@ class SheetClient:
         ws = self.book.worksheet("Drafts")
         records = ws.get_all_records()
         out: list[tuple[int, Draft]] = []
+        max_attempts = max(1, env_int("MAX_SEND_ATTEMPTS", 3))
         for i, row in enumerate(records, start=2):
+            error = str(row.get("send_error") or "").strip().lower()
+            attempts = int(row.get("send_attempts") or 0)
+            if (error.startswith(("skipped:", "permanent:"))
+                    or attempts >= max_attempts):
+                continue
             if _truthy(row.get("approved")) and not row.get("sent_at"):
                 out.append((i, _row_to_draft(row)))
         return out
@@ -541,7 +547,11 @@ class SheetClient:
 
     def mark_draft_error(self, row_index: int, error: str) -> None:
         ws = self.book.worksheet("Drafts")
-        ws.update_cell(row_index, DRAFTS_HEADERS.index("send_error") + 1, error[:500])
+        row = ws.get_all_records()[row_index - 2]
+        self.bulk_update_drafts({row_index: {
+            "send_error": error[:500],
+            "send_attempts": int(row.get("send_attempts") or 0) + 1,
+        }})
 
     def approve_draft_rows(self, row_indices: Iterable[int]) -> int:
         """Flip the `approved` cell to TRUE for the given Drafts rows."""
@@ -652,7 +662,7 @@ def _draft_to_row(d: Draft) -> list:
         d.sent_at.isoformat(timespec="seconds") if d.sent_at else "",
         d.send_error or "", d.message_id or "",
         "TRUE" if d.is_follow_up else "FALSE",
-        d.in_reply_to or "",
+        d.in_reply_to or "", d.send_attempts,
     ]
 
 
@@ -668,6 +678,8 @@ def _row_to_draft(row: dict) -> Draft:
         is_follow_up=_truthy(row.get("is_follow_up")),
         in_reply_to=row.get("in_reply_to") or None,
         message_id=row.get("message_id") or None,
+        send_error=row.get("send_error") or None,
+        send_attempts=int(row.get("send_attempts") or 0),
     )
 
 
