@@ -557,8 +557,19 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
     # fill what's left from the big-company list via Hunter's Domain Search,
     # which returns people and their emails together.
     if short() > 0 and hunter is not None and (apollo is None or selector.reveal_failed):
+        # Domain Search stops after finding the requested number of companies.
+        # Remove sponsors first so they cannot consume credits or that count
+        # before the selector rejects them. Keep ordinary dedupe optional.
+        hunter_targets = load_targets()
+        hunter_targets = {
+            **hunter_targets,
+            "companies": [
+                t for t in hunter_targets.get("companies") or []
+                if not sponsor_companies.seen(t["name"])
+            ],
+        }
         extra = hunter.enterprise_leads(
-            load_targets(), companies, datetime.now(timezone.utc).timetuple().tm_yday, short(),
+            hunter_targets, companies, datetime.now(timezone.utc).timetuple().tm_yday, short(),
         )
         for lead in extra:
             lead.score = scorer.score(lead, past_kw)

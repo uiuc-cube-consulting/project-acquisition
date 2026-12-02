@@ -12,6 +12,7 @@ from src.companies import CompanyRegistry
 from src.models import Draft, Lead, TemplateType
 from src.sheets import SheetClient
 from src.sourcing.apollo import Candidate
+from src.sourcing.hunter import HunterClient
 
 
 class FakeWorksheet:
@@ -352,3 +353,52 @@ def test_selector_blocks_sponsor_company_in_ready_or_revealed_lead(monkeypatch, 
         reveal.assert_called_once()
     else:
         reveal.assert_not_called()
+
+
+@pytest.mark.parametrize("dedupe", ["0", "1"])
+@pytest.mark.parametrize("configured", [False, True])
+def test_hunter_skips_sponsor_targets_before_spending_or_filling_slots(
+    prepare_setup, monkeypatch, dedupe, configured,
+):
+    client, drafting = prepare_setup
+    monkeypatch.setenv("COMPANY_DEDUPE", dedupe)
+    monkeypatch.setenv("DAILY_PREPARE_TARGET", "1")
+    monkeypatch.setenv("HUNTER_API_KEY", "test")
+    if configured:
+        monkeypatch.setenv("SPONSORSHIP_SHEET_ID", "test")
+    client.fetch_prospect_leads.return_value = []
+    client.fetch_sponsorship_exclusions.return_value = (
+        CompanyRegistry.from_rows([{"company": "Acme Corp."}]), set(),
+    )
+    targets = {"companies": [
+        {"name": "Acme Corporation", "domain": "sponsor.example.com"},
+        {"name": "Eligible Company", "domain": "eligible.example.com"},
+    ]}
+    monkeypatch.setattr(main, "load_targets", lambda: targets)
+    # Day two starts with the sponsor when both targets are present.
+    clock = Mock(wraps=datetime)
+    clock.now.return_value = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    monkeypatch.setattr(main, "datetime", clock)
+    hunter = HunterClient(api_key="test", max_credits=1)
+    monkeypatch.setattr(main, "HunterClient", lambda **_: hunter)
+    monkeypatch.setattr(hunter, "can_spend", lambda: hunter.credits_used < 1)
+
+    def answer(path, params):
+        assert path == "domain-search"
+        email = "eligible@example.com" if params["domain"] == "eligible.example.com" else "sponsor@example.com"
+        return {"emails": [{
+            "value": email, "first_name": "Test", "last_name": "Person", "confidence": 100,
+        }]}
+
+    lookup = Mock(side_effect=answer)
+    monkeypatch.setattr(hunter, "_call", lookup)
+
+    assert main.cmd_prepare(dry_run=False, force=True) == 0
+
+    expected = "eligible" if configured else "sponsor"
+    lookup.assert_called_once()
+    assert lookup.call_args.args[1]["domain"] == f"{expected}.example.com"
+    assert hunter.credits_used == 1
+    assert [lead.email for lead in drafting.call_args.args[0]] == [f"{expected}@example.com"]
+    assert [draft.lead_email for draft in client.append_drafts.call_args.args[0]] == [f"{expected}@example.com"]
+    assert len(targets["companies"]) == 2  # Do not mutate the shared config.
