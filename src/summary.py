@@ -24,7 +24,8 @@ def _recipient() -> str:
 
 
 def send_daily_summary(sent_count: int, follow_ups: int, drafts_pending: int | None,
-                       unrecorded: list[str] | None = None, sheet_id: str | None = None) -> None:
+                       unrecorded: list[str] | None = None, sheet_id: str | None = None,
+                       gave_up: int = 0, max_attempts: int = 3) -> None:
     sheet_id = sheet_id or os.environ["SHEET_ID"]
     sheet_url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit"
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -33,6 +34,7 @@ def send_daily_summary(sent_count: int, follow_ups: int, drafts_pending: int | N
         "",
         f"  Sent today:                    {sent_count}",
         f"  Follow-ups sent:               {follow_ups}",
+        f"  {gave_up} drafts gave up after {max_attempts} attempts",
         f"  Drafts approved + still pending: {drafts_pending if drafts_pending is not None else 'unknown'}",
         "",
         "Review drafts and set 'approved' to yes on the ones to send next:",
