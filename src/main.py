@@ -137,7 +137,7 @@ class _Selector:
     """
 
     def __init__(self, *, apollo, sheets, scorer, known, suppression, contacted, budget,
-                 companies=None, hunter=None):
+                 companies=None, hunter=None, sponsor_companies=None):
         self.apollo = apollo
         # Fallback for people Apollo can't reveal (see sourcing/hunter.py).
         self.hunter = hunter
@@ -149,6 +149,8 @@ class _Selector:
         self.budget = budget
         # Companies already contacted (plus any claimed earlier in this run).
         self.companies = companies
+        # Independent of ordinary company dedupe; never claim selected leads here.
+        self.sponsor_companies = sponsor_companies
         self.revealed: dict[int, Lead | None] = {}
         self.reveals = 0
         self.reveals_found = 0
@@ -183,6 +185,9 @@ class _Selector:
                 email_lc = lead.email.lower()
                 if email_lc in self.known or email_lc in self.suppression:
                     continue
+                if self.sponsor_companies is not None and self.sponsor_companies.seen(lead.company):
+                    log.info("Skipping %s: sponsor company", email_lc)
+                    continue
                 # Second company check, now that the email (and so the domain) is
                 # known — this catches what the name alone can't, e.g. "PwC" vs
                 # "PricewaterhouseCoopers" both resolving to pwc.com.
@@ -216,6 +221,8 @@ class _Selector:
             if not isinstance(it, Candidate) or id(it) in self.revealed:
                 continue
             if self.companies is not None and self.companies.seen(it.company):
+                continue
+            if self.sponsor_companies is not None and self.sponsor_companies.seen(it.company):
                 continue
             key = normalize_company(it.company)
             if key and key in batch_seen:
@@ -355,6 +362,14 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
         ) if _company_dedupe() else None
     if companies is not None:
         log.info("Company dedupe on: %d companies already contacted", len(companies))
+    sponsor_companies = CompanyRegistry()
+    if not dry_run and env_str("SPONSORSHIP_SHEET_ID", ""):
+        try:
+            sponsor_companies, sponsor_emails = sheets.fetch_sponsorship_exclusions()
+        except Exception as exc:
+            log.warning("Sponsorship Sheet could not be read; continuing without cross-bot exclusions: %s", exc)
+        else:
+            suppression.update(sponsor_emails)
     scorer = Scorer()
     past_index = PastProjectIndex.load()
     past_kw = {kw.lower() for p in past_index.projects for kw in p.keywords}
@@ -412,6 +427,8 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
                 li = (c.linkedin or "").strip().lower()
                 if li and li in known_li:
                     return False
+                if sponsor_companies.seen(c.company):
+                    return False
                 return companies is None or not companies.seen(c.company)
 
             # Generous headroom per profile: many fresh people still have no
@@ -460,6 +477,8 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
     for item in pool:
         li = (getattr(item, "linkedin", None) or "").strip().lower()
         if li and li in known_li:
+            continue
+        if sponsor_companies.seen(getattr(item, "company", None)):
             continue
         if companies is not None and companies.seen(
             getattr(item, "company", None), getattr(item, "email", None)
@@ -517,7 +536,7 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
     selector = _Selector(
         apollo=apollo, sheets=sheets, scorer=scorer, known=known,
         suppression=suppression, contacted=contacted, budget=_reveal_budget(target),
-        companies=companies, hunter=hunter,
+        companies=companies, hunter=hunter, sponsor_companies=sponsor_companies,
     )
     # Whichever pool runs short hands its unused slots to the other, so a thin
     # alumni bench never costs us total volume.
