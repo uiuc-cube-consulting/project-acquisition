@@ -46,6 +46,8 @@ jobs:
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
       SHEET_ID: ${{ secrets.SHEET_ID }}
       ALUMNI_SHEET_ID: ${{ secrets.ALUMNI_SHEET_ID }}
+      # Optional cross-bot exclusions; a missing secret leaves targeting unchanged.
+      SPONSORSHIP_SHEET_ID: ${{ secrets.SPONSORSHIP_SHEET_ID }}
       GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
       GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
       # Summary recipient (approval happens in the Sheet, not by email).

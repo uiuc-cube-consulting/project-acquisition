@@ -26,6 +26,7 @@ from typing import Iterable
 import gspread
 from google.oauth2.service_account import Credentials
 
+from .companies import CompanyRegistry
 from .env import env_str
 from .models import Draft, Lead, LeadStatus
 
@@ -119,6 +120,8 @@ RUNS_HEADERS = [
     "run_at", "profile", "candidates_seen", "reveals_attempted", "emails_found",
     "alumni_attempted", "alumni_found", "leads_selected", "drafts_created",
     "drafts_failed",
+    # Distinct exclusions loaded, rather than candidates rejected in this run.
+    "cross_bot_sponsor_companies", "cross_bot_people",
 ]
 
 TAB_HEADERS = {
@@ -159,6 +162,33 @@ class SheetClient:
         self.gc = gspread.authorize(creds)
         self.sheet_id = sheet_id or os.environ["SHEET_ID"]
         self.book = self.gc.open_by_key(self.sheet_id)
+
+    def fetch_sponsorship_exclusions(
+        self, sheet_id: str | None = None,
+    ) -> tuple[CompanyRegistry, set[str]]:
+        """Read sponsor companies and lead emails using this service account.
+
+        The optional workbook is read only: never bootstrap it or write its
+        tabs. All sponsor statuses count; Leads contributes only person-level
+        email exclusions, not company or domain exclusions. Read errors are
+        left to the caller to handle.
+        """
+        sheet_id = (
+            env_str("SPONSORSHIP_SHEET_ID", "") if sheet_id is None else sheet_id
+        ).strip()
+        companies = CompanyRegistry()
+        emails: set[str] = set()
+        if not sheet_id:
+            return companies, emails
+
+        book = self.gc.open_by_key(sheet_id)
+        for row in book.worksheet("Sponsors").get_all_records():
+            companies.claim(row.get("company"))
+        for row in book.worksheet("Leads").get_all_records():
+            email = str(row.get("email") or "").strip().lower()
+            if email:
+                emails.add(email)
+        return companies, emails
 
     def bootstrap(self) -> None:
         """Create any missing tabs + set the header row."""
