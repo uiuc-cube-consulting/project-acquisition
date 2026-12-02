@@ -363,6 +363,7 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
     if companies is not None:
         log.info("Company dedupe on: %d companies already contacted", len(companies))
     sponsor_companies = CompanyRegistry()
+    sponsor_emails: set[str] = set()
     if not dry_run and env_str("SPONSORSHIP_SHEET_ID", ""):
         try:
             sponsor_companies, sponsor_emails = sheets.fetch_sponsorship_exclusions()
@@ -370,6 +371,10 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
             log.warning("Sponsorship Sheet could not be read; continuing without cross-bot exclusions: %s", exc)
         else:
             suppression.update(sponsor_emails)
+            log.info(
+                "cross-bot: %d sponsor companies, %d people excluded",
+                len(sponsor_companies), len(sponsor_emails),
+            )
     scorer = Scorer()
     past_index = PastProjectIndex.load()
     past_kw = {kw.lower() for p in past_index.projects for kw in p.keywords}
@@ -645,6 +650,8 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
         leads_selected=len(top),
         drafts_created=len(drafts_to_write),
         drafts_failed=len(top) - len(pairs),
+        cross_bot_sponsor_companies=len(sponsor_companies),
+        cross_bot_people=len(sponsor_emails),
     )
 
     # 6) Follow-ups are OFF by default — every slot goes to reaching NEW people;

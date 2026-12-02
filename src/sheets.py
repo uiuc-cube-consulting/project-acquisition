@@ -120,6 +120,8 @@ RUNS_HEADERS = [
     "run_at", "profile", "candidates_seen", "reveals_attempted", "emails_found",
     "alumni_attempted", "alumni_found", "leads_selected", "drafts_created",
     "drafts_failed",
+    # Distinct exclusions loaded, rather than candidates rejected in this run.
+    "cross_bot_sponsor_companies", "cross_bot_people",
 ]
 
 TAB_HEADERS = {

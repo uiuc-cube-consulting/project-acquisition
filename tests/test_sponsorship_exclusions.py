@@ -178,6 +178,8 @@ def test_prepare_without_setting_preserves_existing_exclusions(
     assert main.cmd_prepare(dry_run=False, force=True) == 0
 
     client.fetch_sponsorship_exclusions.assert_not_called()
+    assert client.log_run.call_args.kwargs["cross_bot_sponsor_companies"] == 0
+    assert client.log_run.call_args.kwargs["cross_bot_people"] == 0
     assert [lead.email for lead in drafting.call_args.args[0]] == [
         "sponsor@example.com", "person@example.com", "eligible@example.com",
     ]
@@ -195,9 +197,73 @@ def test_prepare_warns_and_continues_when_sponsorship_sheet_fails(
 
     assert "Sponsorship Sheet could not be read" in caplog.text
     assert "continuing" in caplog.text
+    assert client.log_run.call_args.kwargs["cross_bot_sponsor_companies"] == 0
+    assert client.log_run.call_args.kwargs["cross_bot_people"] == 0
     assert [lead.email for lead in drafting.call_args.args[0]] == [
         "sponsor@example.com", "person@example.com", "eligible@example.com",
     ]
+
+
+@pytest.mark.parametrize("populated", [False, True])
+def test_prepare_logs_distinct_loaded_exclusions(prepare_setup, monkeypatch, caplog, populated):
+    client, _ = prepare_setup
+    monkeypatch.setenv("SPONSORSHIP_SHEET_ID", "sponsorship-test")
+    sponsorship = client_for(FakeWorkbook(
+        sponsors=[
+            {"company": "Acme Corp."}, {"company": "Acme Corporation"},
+            {"company": "Unseen Sponsor"}, {"company": "  "},
+        ] if populated else [],
+        leads=[
+            {"email": "Person@EXAMPLE.COM"}, {"email": " person@example.com "},
+            {"email": "unseen@example.com"}, {"email": "suppressed@example.com"},
+            {"email": "  "},
+        ] if populated else [],
+    ))
+    client.fetch_sponsorship_exclusions.side_effect = sponsorship.fetch_sponsorship_exclusions
+
+    with caplog.at_level(logging.INFO, logger="cube.main"):
+        assert main.cmd_prepare(dry_run=False, force=True) == 0
+
+    companies, people = (2, 3) if populated else (0, 0)
+    assert f"cross-bot: {companies} sponsor companies, {people} people excluded" in caplog.text
+    assert client.log_run.call_args.kwargs["cross_bot_sponsor_companies"] == companies
+    assert client.log_run.call_args.kwargs["cross_bot_people"] == people
+
+
+def test_runs_schema_expands_existing_sheet_and_writes_counts():
+    old_headers = [
+        "run_at", "profile", "candidates_seen", "reveals_attempted", "emails_found",
+        "alumni_attempted", "alumni_found", "leads_selected", "drafts_created", "drafts_failed",
+    ]
+    client = SheetClient.__new__(SheetClient)
+    tabs = {}
+    for title, headers in sheets.TAB_HEADERS.items():
+        ws = Mock()
+        ws.title = title
+        ws.row_values.return_value = old_headers if title == "Runs" else headers
+        ws.col_count = len(ws.row_values.return_value)
+        tabs[title] = ws
+    client.book = Mock()
+    client.book.worksheets.return_value = list(tabs.values())
+    client.book.worksheet.side_effect = tabs.__getitem__
+
+    client.bootstrap()
+    client.log_run(profile="test", drafts_created=4, cross_bot_sponsor_companies=2, cross_bot_people=3)
+
+    runs = tabs["Runs"]
+    runs.add_cols.assert_called_once_with(2)
+    runs.update.assert_called_once_with("A1", [old_headers + [
+        "cross_bot_sponsor_companies", "cross_bot_people",
+    ]])
+    row = runs.append_row.call_args.args[0]
+    assert row[1] == "test"
+    assert row[8] == 4
+    assert row[-2:] == [2, 3]
+    assert len(row) == len(sheets.RUNS_HEADERS)
+    for title, ws in tabs.items():
+        if title != "Runs":
+            ws.update.assert_not_called()
+    client.book.add_worksheet.assert_not_called()
 
 
 @pytest.mark.parametrize("source", ["apollo", "hunter"])
