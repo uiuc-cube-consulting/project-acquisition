@@ -716,7 +716,19 @@ def sync_replies(sheets, *, since: date | None = None, classify: bool = True,
 
     new_hot = sheets.new_hot_leads(_hot_lead_entries(records, leads))
     if new_hot:
+        from .brief import build_brief, load_index
         from .summary import send_hot_lead_alert
+
+        # A call-prep brief per lead, for the alert and the Hot Leads tab.
+        # build_brief never raises; without Gemini it leaves out the AI part.
+        index = load_index()
+        lead_by_email = {str(l.get("email", "")).strip().lower(): l for l in leads}
+        for entry in new_hot:
+            entry["brief"] = build_brief(entry, lead_by_email.get(entry["email"], {}), index)
+        try:
+            sheets.ensure_headers("Hot Leads")  # adds the `brief` column to older tabs
+        except Exception as exc:
+            log.warning("Could not check the Hot Leads header row: %s", exc)
 
         # Alert before writing: the tab is what marks a lead as announced, so a
         # failed send leaves it off and the next scan tries again.

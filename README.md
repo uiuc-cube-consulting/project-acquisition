@@ -226,6 +226,27 @@ mirrored onto `Leads.status` / `Leads.replied_at`. Human replies are labelled
 positive / neutral / negative / unsubscribe by Gemini. The `send` workflow runs a separate `replies` step
 automatically, so the numbers stay current without anyone remembering to.
 
+### Call-prep brief with every Hot Lead alert
+
+Each lead in a Hot Lead alert email comes with a short brief, which is also saved
+in the `brief` column on `Hot Leads` (`src/brief.py`):
+
+| Section | Where it comes from |
+|---|---|
+| Who | The lead's row on `Leads`: name, title, company, industry, location, stage, UIUC alum or not. No new lookups |
+| What they said | The reply excerpt and the classifier's reason |
+| Relevant past work | Up to 3 past CUBE projects from `data/past_projects.json`, one per client, each with the keywords it shares with the lead |
+| Angles and questions | **Gemini**: 3 project ideas and 5 discovery questions |
+
+Gemini is used only for the last section. Its prompt carries the lead's title,
+company, industry, location and stage, the reply excerpt, and the matched past
+projects. It never sees an email address, a LinkedIn URL or the person's name.
+It's told not to state anything about the company that the prompt doesn't say,
+and to phrase anything uncertain as a question. Output is capped (3 ideas,
+5 questions, 220 characters each, 3,000 characters per brief). If Gemini isn't
+configured or fails, the alert still goes out with the other three sections.
+`GEMINI_BRIEF_MODEL` picks the model (default `gemini-2.5-flash`).
+
 ### Hot Lead follow-through reminders
 
 `python -m src.main remind` emails the board the Hot Leads that need a nudge

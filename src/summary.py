@@ -68,6 +68,9 @@ def send_hot_lead_alert(leads: list[dict], sheet_id: str, sender=None) -> None:
         lines.append(f'  "{l["reply_excerpt"]}"')
         if l["thread_link"]:
             lines.append(f"  Open in Gmail: {l['thread_link']}")
+        if l.get("brief"):
+            lines += ["", "  CALL-PREP BRIEF"]
+            lines += [f"  {line}" if line else "" for line in l["brief"].splitlines()]
         blocks.append("\n".join(lines))
     body = "\n\n".join([
         "New positive replies. Someone should answer these today.",
