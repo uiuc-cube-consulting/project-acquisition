@@ -661,6 +661,24 @@ class SheetClient:
         if rows:
             self._ensure_tab("Reminders").append_rows(rows, value_input_option="RAW")
 
+    def add_suppressions(self, rows: Iterable[tuple[str, str]]) -> int:
+        """Append (email, reason) rows not already on Suppression: one read, one
+        write, whatever the count. Returns how many rows were added."""
+        rows = [(e.strip().lower(), reason) for e, reason in rows if e and e.strip()]
+        if not rows:
+            return 0
+        ws = self.book.worksheet("Suppression")
+        existing = {e.strip().lower() for e in ws.col_values(1)[1:]}
+        now = _now_iso()
+        new = []
+        for email, reason in rows:
+            if email not in existing:
+                existing.add(email)
+                new.append([email, now, reason])
+        if new:
+            retry_sheet_write(lambda: ws.append_rows(new, value_input_option="RAW"))
+        return len(new)
+
     def add_suppression(self, email: str, reason: str) -> None:
         ws = self.book.worksheet("Suppression")
         existing = {e.strip().lower() for e in ws.col_values(1)[1:]}
