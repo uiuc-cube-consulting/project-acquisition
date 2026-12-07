@@ -610,28 +610,6 @@ class SheetClient:
             count += 1
         return count
 
-    def list_awaiting_follow_up(self, business_days: int = 3) -> list[dict]:
-        """Leads sent >= N business days ago, not yet replied, not yet followed up."""
-        ws = self.book.worksheet("Leads")
-        rows = ws.get_all_records()
-        out = []
-        now = datetime.now(timezone.utc)
-        for r in rows:
-            if r.get("status") != LeadStatus.SENT.value:
-                continue
-            if r.get("last_follow_up_at"):
-                continue
-            sent = r.get("sent_at")
-            if not sent:
-                continue
-            try:
-                sent_dt = datetime.fromisoformat(sent.replace("Z", "+00:00"))
-            except ValueError:
-                continue
-            if _business_days_between(sent_dt, now) >= business_days:
-                out.append(r)
-        return out
-
     # ---------------- Hot leads / Suppression ----------------
 
     def new_hot_leads(self, entries: Iterable[dict]) -> list[dict]:
@@ -815,12 +793,3 @@ def _truthy(v) -> bool:
     return str(v).strip().lower() in ("true", "yes", "y", "1", "✓", "checked")
 
 
-def _business_days_between(a: datetime, b: datetime) -> int:
-    days = 0
-    cur = a.date()
-    end = b.date()
-    while cur < end:
-        cur = cur.fromordinal(cur.toordinal() + 1)
-        if cur.weekday() < 5:
-            days += 1
-    return days

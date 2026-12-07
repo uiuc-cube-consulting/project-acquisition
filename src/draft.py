@@ -250,10 +250,14 @@ Substitutions for contact {index}: {{your_name}} -> {sender_name}; {{your_number
         original_message_id: str,
         sender_name: str,
         footer: str,
+        original_subject: str = "",
     ) -> Draft:
         body = FOLLOW_UP.format(contact_name=lead.first_name(), company=lead.company, your_name=sender_name)
-        # Follow-ups keep the original subject prefixed with "Re:" so Gmail threads them.
-        original_subject = SUBJECT_TEMPLATE.format(company=lead.company, term=TARGET_TERM)
+        # Follow-ups keep the original subject prefixed with "Re:" so Gmail threads
+        # them. Use the subject that actually went out when we have it.
+        original_subject = original_subject or SUBJECT_TEMPLATE.format(company=lead.company, term=TARGET_TERM)
+        if original_subject.lower().startswith("re:"):
+            original_subject = original_subject[3:].strip()
         return Draft(
             lead_email=lead.email,
             prepared_at=datetime.now(timezone.utc),
