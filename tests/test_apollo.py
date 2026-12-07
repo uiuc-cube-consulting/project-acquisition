@@ -150,3 +150,53 @@ def test_missing_email_status_is_none():
 def test_locked_email_still_skipped():
     locked = {**person("email_not_unlocked@domain.com"), "email_status": "verified"}
     assert _to_lead(locked, source="test") is None
+
+
+def test_missing_email_is_skipped():
+    assert _to_lead({"name": "Pat Doe", "organization": {"name": "Acme"}}, source="test") is None
+    assert _to_lead(person(None), source="test") is None
+
+
+def test_work_email_becomes_lead():
+    lead = _to_lead(
+        {**person("pat@acme.example.com"), "title": "COO", "linkedin_url": "https://linkedin.example/pat"},
+        source="apollo",
+    )
+    assert lead.email == "pat@acme.example.com"
+    assert lead.company == "Acme"
+    assert lead.title == "COO"
+    assert lead.source == "apollo"
+
+
+def test_personal_email_is_never_used():
+    # Even if Apollo sends personal_emails back, only the work email counts.
+    only_personal = {**person(None), "personal_emails": ["pat@gmail.example.com"]}
+    assert _to_lead(only_personal, source="test") is None
+
+
+def test_reveal_never_requests_personal_emails(monkeypatch):
+    payloads = []
+
+    def bulk(kwargs):
+        payloads.append(kwargs["json"])
+        return FakeResponse(200, body={"matches": [person("ada@acme.com")]})
+
+    client = make_client(monkeypatch, {("k1", "people/bulk_match"): bulk})
+    leads = bulk_reveal(client, cands("Ada Lovelace"))
+    assert [lead.email for lead in leads] == ["ada@acme.com"]
+    assert payloads[0]["reveal_personal_emails"] is False
+
+
+def test_single_match_fallback_never_requests_personal_emails(monkeypatch):
+    params = []
+
+    def single(kwargs):
+        params.append(kwargs["params"])
+        return match_by_name(kwargs)
+
+    client = make_client(monkeypatch, {
+        ("k1", "people/bulk_match"): FakeResponse(*FREE_PLAN),
+        ("k1", "people/match"): single,
+    }, keys=("k1",))
+    bulk_reveal(client, cands("Ada Lovelace"))
+    assert params[0]["reveal_personal_emails"] == "false"

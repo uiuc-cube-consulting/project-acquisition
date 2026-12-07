@@ -1,17 +1,20 @@
 """Apollo People Search wrapper.
 
-API docs: https://docs.apollo.io/reference/people-search
+API docs: https://docs.apollo.io/reference/people-api-search
 
 Two phases, on purpose, to conserve Apollo credits:
 
-  1. `search_candidates` hits `/v1/mixed_people/search` (People Search API —
-     requires a *master* API key on a paid plan). The search does NOT consume
-     credits and returns no emails; we turn each result into a lightweight
-     `Candidate` (no email yet).
+  1. `search_candidates` hits `/v1/mixed_people/api_search` (People API Search,
+     which requires a *master* API key on a paid plan). The search does NOT
+     consume credits and returns no emails; we turn each result into a
+     lightweight `Candidate` (no email yet).
   2. After the orchestrator scores + selects the few candidates we'll actually
      email, `bulk_reveal` resolves their emails via `/v1/people/bulk_match`
-     (Bulk People Enrichment, up to 10 per call). THIS is what costs credits —
-     one per matched person — so we only spend on leads we actually contact.
+     (Bulk People Enrichment, up to 10 per call), falling back to
+     `/v1/people/match` one at a time on plans without bulk access. THIS is what
+     costs credits, one per matched person, so we only spend on leads we
+     actually contact. Only the work email (`person["email"]`) is used, so we
+     never ask for personal emails: Apollo says revealing them may cost extra.
 """
 from __future__ import annotations
 
@@ -426,10 +429,10 @@ def bulk_reveal(client: ApolloClient, candidates: list[Candidate]) -> list[Lead 
 
     for i in range(0, len(candidates), 10):
         chunk = candidates[i:i + 10]
-        # reveal_personal_emails=True maximizes hit rate: _best_email still prefers
-        # the work email, falling back to a personal one only when no work email exists.
+        # Work emails only: _to_lead reads person["email"] and nothing else, and
+        # Apollo may charge extra credits for personal emails (see bulk_match).
         try:
-            matches = client.bulk_match([c.person for c in chunk], reveal_personal_emails=True)
+            matches = client.bulk_match([c.person for c in chunk])
         except ApolloRevealError as exc:
             add(chunk, exc.done)
             raise ApolloRevealError(str(exc), done=out) from exc
