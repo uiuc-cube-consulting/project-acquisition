@@ -45,6 +45,7 @@ from dotenv import load_dotenv
 from .dashboard import write_dashboard
 from .draft import draft_for_leads, draft_offline_for_leads, org_address_configured
 from .follow_up import prepare_follow_ups
+from .deliverability import held_error
 from .models import Lead, LeadSource, LeadStatus
 from .past_projects import PastProjectIndex
 from .scoring import Scorer
@@ -700,6 +701,51 @@ def _refresh_dashboard(sheets: SheetClient) -> None:
 
 # ---------------- send ----------------
 
+def _bounce_breaker(sheets):
+    """Measure recent bounces and decide; None if the Sheet couldn't be read
+    (a measuring problem must not stop the day's outreach)."""
+    from . import deliverability as dv
+
+    settings = dv.Settings.from_env()
+    try:
+        leads, drafts, replies = sheets.deliverability_rows()
+    except Exception as exc:
+        log.warning("Bounce circuit breaker could not read the Sheet; sending normally: %s", exc)
+        return None
+    window = dv.bounce_window(leads, drafts, replies, days=settings.window_days)
+    decision = dv.decide(window, settings)
+    log.info(
+        "Bounce rate, last %d days: %s (%d of %d initial sends)",
+        window.days, "n/a" if window.overall.rate is None else f"{window.overall.rate:.1%}",
+        window.overall.bounced, window.overall.sent,
+    )
+    source_of = {
+        str(l.get("email", "")).strip().lower(): str(l.get("source", "")).strip() or "unknown"
+        for l in leads
+    }
+    decision.held_by_email = {
+        e: (src, decision.held_sources[src])
+        for e, src in source_of.items() if src in decision.held_sources
+    }
+    decision.settings = settings
+    return decision
+
+
+def _alert_bounce_pause(sheets, decision) -> None:
+    """Email the board once per pause (ledgered on the Reminders tab)."""
+    from . import deliverability as dv
+    from .summary import send_bounce_pause_alert
+
+    try:
+        history = sheets.get_reminder_history()
+        if not dv.pause_alert_due(history, now_ct().date(), decision.window.days):
+            return
+        send_bounce_pause_alert(dv.summary(decision, decision.settings), sheet_id=sheets.sheet_id)
+        sheets.append_reminders([(dv.PAUSE_LEDGER_EMAIL, dv.PAUSE_LEDGER_TYPE)])
+    except Exception:
+        log.exception("Bounce pause alert failed")
+
+
 def cmd_send(dry_run: bool, force: bool = False) -> int:
     # GitHub's cron runs hours late, so the workflow fires at several slots
     # (and right after prepare); only runs inside business hours send.
@@ -742,8 +788,31 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
     queue: list = []
     seen: set[str] = set()
     skipped_suppressed = 0
+
+    # Bounce circuit breaker (src/deliverability.py): too many recent bounces
+    # pauses sending, and a source that's gone bad is held. --force skips it.
+    held_source_of: dict[str, tuple[str, float]] = {}
+    held = 0
+    if approved and not force:
+        breaker = _bounce_breaker(sheets)
+        if breaker is not None and breaker.paused:
+            log.warning("Bounce circuit breaker is OPEN: %s. Sending nothing this run; "
+                        "send --force overrides.", breaker.reason)
+            if not dry_run:
+                _alert_bounce_pause(sheets, breaker)
+            return 0
+        if breaker is not None and breaker.held_sources:
+            log.warning("Bounce circuit breaker: %s", breaker.reason)
+            held_source_of = breaker.held_by_email
+
     for row_idx, draft in approved:
         el = draft.lead_email.strip().lower()
+        # Only first emails can bounce on a bad source; a follow-up goes to an
+        # address that already took our mail.
+        if not draft.is_follow_up and el in held_source_of:
+            draft_updates[row_idx] = {"send_error": held_error(*held_source_of[el])}
+            held += 1
+            continue
         # Applies to follow-ups too — an unsubscribe always wins.
         if el in suppressed:
             log.info("Skipping %s: on the suppression list", draft.lead_email)
@@ -758,9 +827,9 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
         seen.add(el)
         queue.append((row_idx, draft))
     log.info(
-        "%d approved; %d skipped as suppressed; %d to send after dedupe "
-        "(daily cap %d, %d already sent today)",
-        len(approved), skipped_suppressed, len(queue), cap, sent_today,
+        "%d approved; %d skipped as suppressed; %d held by the bounce breaker; "
+        "%d to send after dedupe (daily cap %d, %d already sent today)",
+        len(approved), skipped_suppressed, held, len(queue), cap, sent_today,
     )
 
     from .gmail_send import GmailSender, is_permanent_recipient_error

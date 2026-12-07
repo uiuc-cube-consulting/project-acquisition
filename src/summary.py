@@ -80,3 +80,36 @@ def send_hot_lead_alert(leads: list[dict], sheet_id: str, sender=None) -> None:
         subject=subject,
         body=body,
     )
+
+
+def send_bounce_pause_alert(state: dict, sheet_id: str, sender=None) -> None:
+    """Tell the board the bounce circuit breaker stopped sending."""
+    sheet_url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit"
+    lines = [
+        "The outreach bot has stopped sending because too many recent emails bounced.",
+        "",
+        f"  {state['reason']}.",
+        "",
+        "High bounce rates get the sending account's mail filed as spam, for every",
+        "recipient. Sending resumes by itself once the rate over the last "
+        f"{state['window_days']} days drops back under the limit. Nothing is deleted:",
+        "approved drafts wait in the Drafts tab.",
+        "",
+        "Bounce rate by lead source over the same window:",
+    ]
+    for row in state["by_source"]:
+        rate = "n/a" if row["rate"] is None else f"{row['rate']:.1%}"
+        lines.append(f"  {row['source']:28s} {row['bounced']:>3} of {row['sent']:>4}  {rate}")
+    lines += [
+        "",
+        "To send anyway (for example, once the bad source is fixed), run the send",
+        "workflow by hand with 'force' checked.",
+        "",
+        sheet_url,
+    ]
+    (sender or GmailSender(send_interval_seconds=0)).send(
+        to=_recipient(),
+        subject="CUBE Outreach paused: bounce rate too high",
+        body="\n".join(lines),
+        dry_run=env_flag("DRY_RUN"),
+    )

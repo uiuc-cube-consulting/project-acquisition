@@ -34,6 +34,8 @@ from statistics import median
 
 from .campaign import alumni_target_share, campaign_start, target_term
 from .env import env_int
+from . import deliverability as dv
+from .deliverability import HELD_PREFIX
 from .models import LeadSource, LeadStatus
 from .schedule import CENTRAL
 from .sheets import _truthy
@@ -351,6 +353,7 @@ def compute(
     replies: list[dict] | None = None,
     daily_target: int = 15,
     reply_timing_min_sends: int = 30,
+    breaker_settings: dv.Settings | None = None,
 ) -> dict:
     suppression = suppression or []
     hot_leads = hot_leads or []
@@ -562,7 +565,7 @@ def compute(
         err = _s(d, "send_error")
         if not err:
             continue
-        if err.lower().startswith(SKIP_PREFIX):
+        if err.lower().startswith((SKIP_PREFIX, HELD_PREFIX)):
             skipped += 1
         else:
             real_errors[_clean_error(err)[:120]] += 1
@@ -735,6 +738,19 @@ def compute(
             "bounced": len(bounced),
             "bounce_rate": _rate(len(bounced), len(contacted)),
             "delivered_rate": deliverable_rate,
+            # Rolling window the bounce circuit breaker judges send by.
+            "breaker": {
+                **dv.summary(
+                    dv.decide(
+                        dv.bounce_window(leads, drafts, replies,
+                                         days=(breaker_settings or dv.Settings()).window_days,
+                                         today=today),
+                        breaker_settings,
+                    ),
+                    breaker_settings,
+                ),
+                "held_drafts": dv.held_count(drafts),
+            },
         },
         "apollo": apollo,
         "funnel": funnel,
@@ -792,4 +808,5 @@ def collect(sheets, daily_target: int = 15) -> dict:
         replies=rows("Replies"),
         daily_target=daily_target,
         reply_timing_min_sends=max(1, env_int("REPLY_TIMING_MIN_SENDS", 30)),
+        breaker_settings=dv.Settings.from_env(),
     )
