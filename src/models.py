@@ -27,6 +27,18 @@ class TemplateType(str, Enum):
     TECHNICAL_ENGINEERING = "technical_engineering"
 
 
+class LeadSource:
+    """`Lead.source` values for leads that don't come from an Apollo search
+    profile. Apollo-discovered leads use their profile's `name` from
+    config/search_profiles.yaml as the source instead."""
+
+    PROSPECTS_SHEET = "prospects_sheet"      # the Sheet's Prospects tab
+    CUBE_ALUMNI = "cube_alumni"              # the CUBE Alumni Sheet (ALUMNI_SHEET_ID)
+    ALUMNI_INPUT = "alumni_input"            # the Alumni tab; emails looked up via Apollo/Hunter
+    HUNTER_ENTERPRISE = "hunter_enterprise"  # Hunter Domain Search on enterprise targets
+    FIXTURE = "fixture"                      # offline dry-run fixtures
+
+
 class ReplyClass(str, Enum):
     POSITIVE = "positive"
     NEUTRAL = "neutral"

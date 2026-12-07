@@ -34,7 +34,7 @@ from statistics import median
 
 from .campaign import alumni_target_share, campaign_start, target_term
 from .env import env_int
-from .models import LeadStatus
+from .models import LeadSource, LeadStatus
 from .schedule import CENTRAL
 from .sheets import _truthy
 
@@ -45,9 +45,13 @@ RESPONSE_STATUSES = {
     LeadStatus.CLOSED.value,
 }
 
-# Lead `source` values that arrive with an email already attached (no Apollo
-# credit spent). Anything else came out of Apollo discovery.
-FREE_SOURCES = {"prospects_sheet", "cube_alumni_sheet", "fixture"}
+# Lead `source` values that arrive with an email already attached (no lookup
+# credit spent).
+FREE_SOURCES = {LeadSource.PROSPECTS_SHEET, LeadSource.CUBE_ALUMNI, LeadSource.FIXTURE}
+# Sources that aren't Apollo discovery: the free ones, the Alumni tab (whose
+# emails are looked up, but whose people come from us, not an Apollo search),
+# and Hunter's Domain Search. Every other source is an Apollo search profile.
+NON_DISCOVERY_SOURCES = FREE_SOURCES | {LeadSource.ALUMNI_INPUT, LeadSource.HUNTER_ENTERPRISE}
 
 NOT_FOUND = "NOT_FOUND"
 
@@ -503,7 +507,7 @@ def compute(
 
     apollo_sourced = sum(
         1 for e, s in source_of.items()
-        if s not in FREE_SOURCES and s != "alumni_input"
+        if s not in NON_DISCOVERY_SOURCES
     )
 
     # Headline rate: precise per-run data once `Runs` has history, else the
@@ -596,6 +600,15 @@ def compute(
     by_audience = segment_rows(
         lambda e: "UIUC alumni" if alum_flag.get(e) else "Non-alumni"
     )
+
+    # Each person counts once, under the template of their first initial
+    # email (follow-ups reuse a template, so they'd only blur the comparison).
+    template_of: dict[str, str] = {}
+    for d in sorted(sent_initial, key=lambda d: _s(d, "sent_at")):
+        email = _s(d, "lead_email").lower()
+        if email and email not in template_of:
+            template_of[email] = _s(d, "template_used") or "unknown"
+    by_template = segment_rows(lambda e: template_of.get(e))
 
     template_counts = Counter(_s(d, "template_used") or "unknown" for d in sent_all)
     templates = [
@@ -713,6 +726,7 @@ def compute(
             ],
             "by_audience": by_audience,
             "by_source": by_source,
+            "by_template": by_template,
             "by_email_status": by_email_status,
         },
         "deliverability": {

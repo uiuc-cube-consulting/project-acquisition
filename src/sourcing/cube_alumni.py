@@ -17,7 +17,7 @@ from typing import Iterable
 import gspread
 from google.oauth2.service_account import Credentials
 
-from ..models import Lead
+from ..models import Lead, LeadSource
 
 log = logging.getLogger(__name__)
 
@@ -60,6 +60,6 @@ def fetch_alumni_leads(
             location=str(keyed.get("location", "")).strip() or None,
             is_uiuc_alum=True,
             schools=["University of Illinois Urbana-Champaign"],
-            source="cube_alumni",
+            source=LeadSource.CUBE_ALUMNI,
             date_added=now,
         )
