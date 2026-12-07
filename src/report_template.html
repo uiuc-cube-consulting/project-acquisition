@@ -390,6 +390,29 @@ footer code { font-size: 12px; background: var(--surface-1); border: 1px solid v
     </section>
   </div>
 
+  <h2>After the first reply</h2>
+  <div class="grid two">
+    <section class="card">
+      <h3>From reply to signed project</h3>
+      <p class="note" id="stageNote"></p>
+      <div class="always-table" id="stageFunnelTable"></div>
+    </section>
+    <section class="card">
+      <h3>Median days in each stage</h3>
+      <p class="note">From the moment a lead entered the stage to when it moved on. Leads still in a stage aren't counted yet.</p>
+      <div class="always-table" id="stageDaysTable"></div>
+    </section>
+    <section class="card">
+      <h3>Stalled conversations</h3>
+      <p class="note" id="stalledNote"></p>
+      <div class="always-table" id="stalledTable"></div>
+    </section>
+    <section class="card">
+      <h3>Where signed projects came from</h3>
+      <div class="always-table" id="signedTable"></div>
+    </section>
+  </div>
+
   <h2>Pipeline health</h2>
   <div class="kpis" id="health"></div>
 
@@ -966,6 +989,29 @@ function renderTiming() {
 
 document.getElementById("timingMeasure").addEventListener("change", renderTiming);
 
+function renderPipeline() {
+  const P = M.pipeline;
+  if (!P) return; /* snapshots from before stages were tracked */
+  document.getElementById("stageNote").textContent =
+    `${num(P.hot_leads)} hot lead${P.hot_leads === 1 ? "" : "s"} this campaign. Each step counts everyone who reached it, including leads that later went quiet or were lost.`;
+  renderTable(document.getElementById("stageFunnelTable"), ["Step", "Leads", "From previous step"],
+    P.funnel.map(f => [f.stage, num(f.count), f.from_prev === null ? "—" : pct(f.from_prev)]));
+  renderTable(document.getElementById("stageDaysTable"), ["Stage", "Median days", "Leads"],
+    P.median_days.length ? P.median_days.map(d => [cap(d.stage), num(d.median_days), num(d.n)])
+      : [["No completed stages yet", "—", "—"]]);
+  document.getElementById("stalledNote").textContent =
+    `Open conversations that haven't changed stage in more than ${P.stalled_days} days.`;
+  renderTable(document.getElementById("stalledTable"), ["Company", "Stage", "Days", "Owner set"],
+    P.stalled.length ? P.stalled.map(r => [r.company, cap(r.stage), num(r.days), r.owner_set ? "yes" : "no"])
+      : [["Nothing stalled", "", "", ""]]);
+  const signedRows = [
+    ...P.signed_by_template.map(r => ["Template", prettyTemplate(r.label), num(r.count)]),
+    ...P.signed_by_source.map(r => ["Source", prettySource(r.label), num(r.count)]),
+  ];
+  renderTable(document.getElementById("signedTable"), ["By", "Value", "Signed"],
+    signedRows.length ? signedRows : [["No signed projects yet", "", ""]]);
+}
+
 function renderCharts() {
   renderTiming();
   const r = M.reply, dl = M.deliverability, ap = M.apollo, h = M.headline;
@@ -1149,7 +1195,7 @@ function renderCharts() {
     co.top.map(c => [c.label, num(c.count)]));
 }
 
-function renderAll() { renderStatic(); renderCharts(); }
+function renderAll() { renderStatic(); renderCharts(); renderPipeline(); }
 renderAll();
 
 let t = null;

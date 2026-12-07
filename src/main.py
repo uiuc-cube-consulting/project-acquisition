@@ -1012,7 +1012,16 @@ def cmd_remind(dry_run: bool, force: bool = False, sheets=None, sender=None) -> 
 def cmd_report(out_dir: str, open_browser: bool) -> int:
     from .report import build_report
 
-    path = build_report(SheetClient(), out_dir=out_dir)
+    sheets = SheetClient()
+    # Stage changes made on Hot Leads since the last replies run, so the
+    # pipeline section is current. Never blocks the report.
+    try:
+        from .stages import sync_stages
+
+        sync_stages(sheets)
+    except Exception as exc:
+        log.warning("Stage sync failed (non-fatal): %s", exc)
+    path = build_report(sheets, out_dir=out_dir)
     log.info("Dashboard written to %s", path)
     if open_browser:
         import webbrowser

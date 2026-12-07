@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from .stages import CLOSED_STAGES, normalize_stage
+
 CENTRAL = ZoneInfo("America/Chicago")
 
 REPLY_OWED = "Reply owed"
@@ -148,6 +150,8 @@ def due_reminders(
         if not email or email in seen:
             continue
         seen.add(email)
+        if normalize_stage(lead.get("stage")) in CLOSED_STAGES:
+            continue  # signed, lost or not now: nothing left to nag about
         row = {**lead, "waiting_since": waiting.get(email)}
         for reason in reminder_reasons(row, today, blackout_dates, reply_owed_days):
             previous = last_sent.get((email, reason))

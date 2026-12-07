@@ -354,6 +354,8 @@ def compute(
     daily_target: int = 15,
     reply_timing_min_sends: int = 30,
     breaker_settings: dv.Settings | None = None,
+    stage_history: list[dict] | None = None,
+    stalled_days: int = 14,
 ) -> dict:
     suppression = suppression or []
     hot_leads = hot_leads or []
@@ -688,9 +690,18 @@ def compute(
     campaign["name"] = campaign_name
     campaign["target_non_alumni_share"] = 1.0 - _alumni_share_setting()
 
+    from .stages import pipeline_metrics
+
+    pipeline = pipeline_metrics(
+        hot_leads, stage_history or [], today=today, start=start_date,
+        stalled_days=stalled_days, template_of=template_of, source_of=source_of,
+    )
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "campaign": campaign,
+        # After the first reply: stages on Hot Leads (src/stages.py).
+        "pipeline": pipeline,
         "reply_timing": reply_timing(leads, drafts, replies, min_sends=reply_timing_min_sends),
         "window": {
             "first_send": first_send.isoformat() if first_send else None,
@@ -809,4 +820,6 @@ def collect(sheets, daily_target: int = 15) -> dict:
         daily_target=daily_target,
         reply_timing_min_sends=max(1, env_int("REPLY_TIMING_MIN_SENDS", 30)),
         breaker_settings=dv.Settings.from_env(),
+        stage_history=rows("Stage History"),
+        stalled_days=max(1, env_int("STAGE_STALLED_DAYS", 14)),
     )
