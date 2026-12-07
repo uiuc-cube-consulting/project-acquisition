@@ -24,7 +24,8 @@ def _recipient() -> str:
 
 
 def send_daily_summary(sent_count: int, follow_ups: int, drafts_pending: int | None,
-                       unrecorded: list[str] | None = None, sheet_id: str | None = None) -> None:
+                       unrecorded: list[str] | None = None, sheet_id: str | None = None,
+                       gave_up: int = 0, max_attempts: int = 3) -> None:
     sheet_id = sheet_id or os.environ["SHEET_ID"]
     sheet_url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit"
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -38,6 +39,9 @@ def send_daily_summary(sent_count: int, follow_ups: int, drafts_pending: int | N
         "Review drafts and set 'approved' to yes on the ones to send next:",
         f"  {sheet_url}",
     ])
+    if gave_up:
+        body += (f"\n\n{gave_up} draft(s) failed {max_attempts} times and will not be retried. "
+                 "Fix them in the Drafts tab and clear send_attempts to try again.")
     if unrecorded:
         body += "\n\nSent but not recorded — check the Sheet\n" + "\n".join(unrecorded)
     GmailSender(send_interval_seconds=0).send(

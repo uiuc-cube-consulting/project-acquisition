@@ -721,6 +721,14 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
     remaining = max(0, cap - sent_today)
 
     # Approval is the `approved` column in the Drafts tab (set it to yes/TRUE).
+    if not dry_run:
+        # A fallback send slot can beat that day's prepare (which bootstraps),
+        # and writing send_attempts past the tab's last column would fail the
+        # whole bookkeeping batch, sent_at included.
+        try:
+            sheets.ensure_headers("Drafts")
+        except Exception as exc:
+            log.warning("Could not check the Drafts header row: %s", exc)
     approved = sheets.list_approved_pending()
     # Guard: never email anyone already contacted (skip duplicate approved drafts),
     # and dedupe within this batch — protects against double-sends.
@@ -755,13 +763,15 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
         len(approved), skipped_suppressed, len(queue), cap, sent_today,
     )
 
-    from .gmail_send import GmailSender
+    from .gmail_send import GmailSender, is_permanent_recipient_error
     sender = GmailSender()
     # The info packet now travels as a link in the email body (see draft.py),
     # so outreach no longer carries a PDF attachment.
     unsub = unsubscribe_mailto()
 
     sent_count = 0
+    gave_up = 0
+    max_attempts = max(1, env_int("MAX_SEND_ATTEMPTS", 3))
     follow_up_count = 0
     # Continue the send batch before bookkeeping so a Sheets failure cannot
     # interrupt later sends. This keeps Sheets calls constant, but a hard stop
@@ -778,7 +788,14 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
             )
         except Exception as exc:
             log.exception("Send failed for %s: %s", draft.lead_email, exc)
-            draft_updates[row_idx] = {"send_error": str(exc)[:500]}
+            attempts = draft.send_attempts + 1
+            permanent = is_permanent_recipient_error(exc)
+            draft_updates[row_idx] = {
+                "send_error": (("permanent: " if permanent else "") + str(exc))[:500],
+                "send_attempts": attempts,
+            }
+            if not permanent and attempts >= max_attempts:
+                gave_up += 1
             continue
 
         if dry_run:
@@ -818,7 +835,8 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
                     unrecorded.append(detail)
 
     log.info("Sent %d emails (%d follow-ups)", sent_count, follow_up_count)
-    if not dry_run and sent_count:
+    log.info("%d drafts gave up after %d attempts", gave_up, max_attempts)
+    if not dry_run and (sent_count or gave_up):
         try:
             drafts_pending = len(sheets.list_approved_pending())
         except Exception:
@@ -828,7 +846,7 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
             send_daily_summary(
                 sent_count=sent_count, follow_ups=follow_up_count,
                 drafts_pending=drafts_pending, unrecorded=unrecorded,
-                sheet_id=sheets.sheet_id,
+                sheet_id=sheets.sheet_id, gave_up=gave_up, max_attempts=max_attempts,
             )
         except Exception:
             log.exception("Daily summary failed")
