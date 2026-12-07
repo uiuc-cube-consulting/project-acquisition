@@ -359,7 +359,7 @@ src/
   draft.py              # Gemini personalization (fills {term} in Python)
   sheets.py             # Google Sheets data layer
   gmail_send.py         # Gmail SMTP send (App Password, send-only)
-  follow_up.py          # 3-business-day follow-up drafter
+  follow_up.py          # one safe follow-up per person (off unless ENABLE_FOLLOW_UPS=1)
   summary.py            # Daily summary email
   sourcing/
     apollo.py           # Apollo People Search wrapper (lead discovery)
@@ -699,7 +699,8 @@ persist its drafts.
   pending drafts to that address are skipped.
 - Review Sheet metrics and the weekly HTML dashboard. A failed reply scan can
   leave metrics stale even when sending succeeds. Follow-ups are disabled unless
-  `ENABLE_FOLLOW_UPS=1`; staff handle repeat outreach manually by default.
+  `ENABLE_FOLLOW_UPS=1` (see [Follow-ups](#follow-ups)); staff handle repeat
+  outreach manually by default.
 
 ## Tuning
 
@@ -720,6 +721,40 @@ persist its drafts.
 | Bounce circuit breaker | `BOUNCE_WINDOW_DAYS` (14), `BOUNCE_PAUSE_RATE` (0.05), `BOUNCE_MIN_SENDS` (50), `BOUNCE_SOURCE_LIMIT` (0.08), `BOUNCE_SOURCE_MIN_SENDS` (25); see [Bounce circuit breaker](#bounce-circuit-breaker) |
 
 Keep the volume caps in repository secrets, as confirmed by the maintainer.
+
+### Follow-ups
+
+Off by default. With `ENABLE_FOLLOW_UPS=1`, `prepare` drafts **one** follow-up
+per person (`src/follow_up.py`), and only when all of these hold:
+
+- the first email went out at least 4 business days ago
+  (`FOLLOW_UP_AFTER_BUSINESS_DAYS`; weekends and blackout dates don't count),
+  and it didn't bounce
+- the person hasn't replied, and **nobody else at their company has either**
+  (matched by company name and email domain; free-mail domains like gmail.com
+  never count as a company)
+- they aren't on `Suppression` and didn't send an unsubscribe-like reply
+- no auto-reply says they've left the company (an ordinary out-of-office is fine)
+- today isn't a weekend or blackout day
+
+A follow-up is a threaded reply: `Re:` plus the original subject, with
+`In-Reply-To`/`References` pointing at the first email, so it lands in the same
+conversation. The text is `FOLLOW_UP` in `src/templates.py`, with the usual
+unsubscribe footer. It's approved the same way as new outreach (`AUTO_APPROVE`).
+Follow-ups count against `DAILY_SEND_CAP`, but `send` mails new outreach first
+and gives follow-ups only the slots left over, so they can never crowd out
+reaching new people.
+
+**Turning it on:**
+
+1. See who would get one: `python -m src.main follow-ups` prints every first
+   email with either FOLLOW UP or the reason it's skipped, plus a tally by
+   reason. It writes nothing.
+2. Clear the old backlog of unsent follow-up drafts from the old human-approval
+   flow: `python -m src.main follow-ups --expire-stale` shows how many there are,
+   and `--expire-stale --apply` marks them `skipped: expired follow-up` with
+   `approved` cleared. No rows are deleted, and `send` skips them.
+3. Add `ENABLE_FOLLOW_UPS: "1"` to the `prepare` workflow's env.
 
 ### Bounce circuit breaker
 

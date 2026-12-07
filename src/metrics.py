@@ -666,6 +666,7 @@ def compute(
         "awaiting_approval": sum(
             1 for d in initial
             if not _truthy(d.get("approved")) and not _s(d, "sent_at")
+            and not _s(d, "send_error").lower().startswith(SKIP_PREFIX)  # expired
         ),
         "approved_unsent": sum(
             1 for d in initial
@@ -674,6 +675,7 @@ def compute(
         "stale_follow_up_drafts": sum(
             1 for d in follow_ups
             if not _truthy(d.get("approved")) and not _s(d, "sent_at")
+            and not _s(d, "send_error").lower().startswith(SKIP_PREFIX)  # expired
         ),
     }
 

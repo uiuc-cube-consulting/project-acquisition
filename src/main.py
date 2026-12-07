@@ -13,7 +13,9 @@ Commands, and the GitHub Actions workflows that run them:
       4. Draft the batch via Gemini (batched, see draft.py)
       5. Write Leads + Drafts, pre-approved when AUTO_APPROVE is set
       6. Log the run's sourcing stats to the `Runs` tab
-      7. Refresh the Sheet's Dashboard tab
+      7. With ENABLE_FOLLOW_UPS=1, draft one follow-up for each eligible lead
+         (follow_up.py)
+      8. Refresh the Sheet's Dashboard tab
 
   send     — 10:00 CT M-F (send.yml)
       1. Read approved-but-unsent rows from Drafts
@@ -24,6 +26,8 @@ Commands, and the GitHub Actions workflows that run them:
 
   replies  — read-only IMAP scan: records replies, auto-replies and bounces
   remind   — email the board Hot Leads that need follow-through (runs after `replies` in send.yml)
+  follow-ups — who would get a follow-up today, and why not (read-only);
+               --expire-stale [--apply] retires the old unsent backlog
   report   — build the standalone HTML dashboard in dashboard/
   stats    — refresh the Sheet's Dashboard tab
   bootstrap— create the Sheet tabs + headers
@@ -670,7 +674,12 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
     #    re-emailing is handled manually. Set ENABLE_FOLLOW_UPS=1 to re-enable.
     follow_ups: list = []
     if env_flag("ENABLE_FOLLOW_UPS"):
-        follow_ups = prepare_follow_ups(sender_name=sender_name)  # list[(row, Draft)]
+        # Rules in src/follow_up.py; never let a follow-up problem cost the
+        # day's new outreach, which is already written above.
+        try:
+            follow_ups = prepare_follow_ups(sheets, sender_name, auto_approve=auto_approve)
+        except Exception:
+            log.exception("Follow-up preparation failed")
 
     # 7) Approval. With AUTO_APPROVE the rows are already ticked and the next
     #    send run mails them; otherwise a human sets `approved`=yes in the Sheet.
@@ -845,6 +854,9 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
     # Continue the send batch before bookkeeping so a Sheets failure cannot
     # interrupt later sends. This keeps Sheets calls constant, but a hard stop
     # before the writes leaves ALL accepted sends in this run unrecorded.
+    # New outreach first: follow-ups only get the cap slots left over. sorted()
+    # is stable, so each group keeps its Sheet order.
+    queue.sort(key=lambda item: item[1].is_follow_up)
     for row_idx, draft in queue[:remaining]:
         try:
             msg_id, thread_id = sender.send(
@@ -1009,6 +1021,37 @@ def cmd_remind(dry_run: bool, force: bool = False, sheets=None, sender=None) -> 
 
 # ---------------- report ----------------
 
+def cmd_follow_ups(expire_stale: bool, older_than_days: int, apply: bool) -> int:
+    """Read-only follow-up report, or the one-off stale-draft cleanup."""
+    from .follow_up import (
+        DEFAULT_AFTER_BUSINESS_DAYS, EXPIRED_ERROR, check_leads, report, stale_follow_ups,
+    )
+    from .schedule import blackout_days
+
+    sheets = SheetClient()
+    today = now_ct().date()
+    drafts = sheets.book.worksheet("Drafts").get_all_records()
+    if expire_stale:
+        rows = stale_follow_ups(drafts, today=today, older_than_days=older_than_days)
+        print(f"{len(rows)} unsent follow-up drafts prepared more than {older_than_days} days ago")
+        if not apply:
+            print("Dry run: nothing written. Re-run with --apply to mark them expired.")
+            return 0
+        sheets.bulk_update_drafts({r: {"approved": "FALSE", "send_error": EXPIRED_ERROR} for r in rows})
+        print(f"Marked {len(rows)} drafts expired (rows kept; send skips them)")
+        return 0
+    checks = check_leads(
+        sheets.book.worksheet("Leads").get_all_records(), drafts, sheets.get_replies(),
+        sheets.get_suppression_emails(), today=today, blackouts=blackout_days(),
+        after_business_days=max(1, env_int("FOLLOW_UP_AFTER_BUSINESS_DAYS",
+                                           DEFAULT_AFTER_BUSINESS_DAYS)),
+    )
+    print(report(checks))
+    if not env_flag("ENABLE_FOLLOW_UPS"):
+        print("\nENABLE_FOLLOW_UPS is off, so prepare drafts none of these.")
+    return 0
+
+
 def cmd_report(out_dir: str, open_browser: bool) -> int:
     from .report import build_report
 
@@ -1148,6 +1191,12 @@ def main() -> int:
     p = sub.add_parser("remind", help="Email the board Hot Leads that need follow-through")
     p.add_argument("--dry-run", action="store_true", help="Print the reminder emails; send and write nothing")
     p.add_argument("--force", action="store_true", help="Run even on a weekend or blackout date")
+    p = sub.add_parser("follow-ups", help="Show who would get a follow-up today (writes nothing)")
+    p.add_argument("--expire-stale", action="store_true",
+                   help="Mark old unsent follow-up drafts as expired (dry run unless --apply)")
+    p.add_argument("--older-than-days", type=int, default=7,
+                   help="With --expire-stale: only drafts prepared more than N days ago")
+    p.add_argument("--apply", action="store_true", help="With --expire-stale: actually write")
     p = sub.add_parser("report", help="Build the standalone HTML metrics dashboard")
     p.add_argument("--out", default="dashboard", help="Output directory (default: dashboard/)")
     p.add_argument("--open", action="store_true", help="Open the dashboard in a browser when done")
@@ -1172,6 +1221,8 @@ def main() -> int:
 
     if args.cmd == "remind":
         return cmd_remind(dry_run=args.dry_run, force=args.force)
+    if args.cmd == "follow-ups":
+        return cmd_follow_ups(args.expire_stale, args.older_than_days, args.apply)
     if args.cmd == "report":
         return cmd_report(out_dir=args.out, open_browser=args.open)
     return 1
