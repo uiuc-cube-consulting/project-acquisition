@@ -23,7 +23,7 @@ Commands, and the GitHub Actions workflows that run them:
       5. Email a daily summary, then scan the inbox (`replies`)
 
   replies  — read-only IMAP scan: records replies, auto-replies and bounces
-  remind   — email the board Hot Leads that need follow-through (not scheduled yet)
+  remind   — email the board Hot Leads that need follow-through (runs after `replies` in send.yml)
   report   — build the standalone HTML dashboard in dashboard/
   stats    — refresh the Sheet's Dashboard tab
   bootstrap— create the Sheet tabs + headers

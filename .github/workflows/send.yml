@@ -66,3 +66,9 @@ jobs:
       # the job — the sending above is what matters.
       - run: python -m src.main replies
         continue-on-error: true
+      # Nudges the board (never prospects) about Hot Leads waiting on us. Runs
+      # after `replies` so "who wrote last" is fresh. The Reminders tab ledger
+      # repeats an item at most every 2 business days, so the extra send slots
+      # each day can't duplicate an email. Weekends/blackouts exit without sending.
+      - run: python -m src.main remind
+        continue-on-error: true

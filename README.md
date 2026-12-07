@@ -258,8 +258,8 @@ is repeated at most once every 2 business days. On weekends and blackout dates
 the live Sheet and writes nothing.
 
 The `next_touch` column is new: run `python -m src.main bootstrap` once to add
-it to an existing `Hot Leads` tab. `remind` is not in a workflow yet. To schedule it, add
-`python -m src.main remind` as a step after `replies` in `send.yml`.
+it to an existing `Hot Leads` tab. The `send` workflow runs `remind` right after `replies`, so it goes out on weekdays
+without anyone starting it.
 
 A plain-text version of the same figures is written to the **`Dashboard`** tab
 inside the Sheet (`python -m src.main stats`).
