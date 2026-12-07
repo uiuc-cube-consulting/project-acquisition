@@ -439,6 +439,29 @@ Optionally share a separate CUBE alumni workbook with the service account as
 Viewer and set `ALUMNI_SHEET_ID`. Its `Alumni` worksheet is read by
 [src/sourcing/cube_alumni.py](src/sourcing/cube_alumni.py).
 
+To avoid overlapping sponsorship outreach, optionally share the sponsorship
+workbook with the **same service account as Viewer** and set
+`SPONSORSHIP_SHEET_ID` to its workbook ID. For scheduled preparation, add the
+ID as a repository Actions secret named `SPONSORSHIP_SHEET_ID`;
+[prepare.yml](.github/workflows/prepare.yml) passes it to the bot.
+
+During `prepare`, the bot reads `Sponsors` (`company`, `status`) and `Leads`
+(`email`) without modifying that workbook. Every company on `Sponsors` is
+excluded from new outreach, regardless of status, using the existing company
+normalization (for example, `Acme Corp.` matches `Acme Corporation`). This
+exclusion applies even with `COMPANY_DEDUPE=0`. `Leads` excludes the listed
+email addresses after trimming whitespace and ignoring case; it does not
+exclude everyone at those people's companies.
+
+An unset or blank `SPONSORSHIP_SHEET_ID` leaves targeting unchanged. An
+unreadable workbook or tab logs a warning and preparation continues without
+cross-bot exclusions. A successful read logs the distinct company and email
+counts; `Runs` records them in `cross_bot_sponsor_companies` and
+`cross_bot_people`. These count exclusions loaded, not candidates rejected.
+Unset or failed reads record zero counts. `prepare --dry-run` never reads
+the sponsorship workbook. Tests use fake worksheets; a maintainer validates
+access and behavior against the real workbooks.
+
 ### 5. Local test
 
 Use Python 3.11 (the workflow version) and git. Claim an issue using its
@@ -534,8 +557,7 @@ in fixtures.
 Maintainers configure repository secrets under Settings → Secrets and
 variables → Actions. This table describes the current references in
 [prepare.yml](.github/workflows/prepare.yml), [send.yml](.github/workflows/send.yml)
-and [dashboard.yml](.github/workflows/dashboard.yml); no workflow settings are
-changed by this documentation update.
+and [dashboard.yml](.github/workflows/dashboard.yml).
 
 | Secret | Purpose / example |
 |---|---|
@@ -546,6 +568,7 @@ changed by this documentation update.
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Service-account JSON for Sheets |
 | `SHEET_ID` | Outreach workbook ID |
 | `ALUMNI_SHEET_ID` | Optional separate CUBE alumni workbook ID |
+| `SPONSORSHIP_SHEET_ID` | Optional sponsorship workbook ID; excludes Sponsors companies and Leads email addresses during preparation |
 | `GMAIL_ADDRESS` | Sending account; placeholder `you@example.com` |
 | `GMAIL_APP_PASSWORD` | Sending account's App Password |
 | `ORG_NAME` | Organization name, such as `CUBE Consulting` |
