@@ -652,6 +652,15 @@ class SheetClient:
     def get_replies(self) -> list[dict]:
         return self._ensure_tab("Replies").get_all_records()
 
+    def deliverability_rows(self) -> tuple[list[dict], list[dict], list[dict]]:
+        """(Leads, Drafts, Replies) rows for the bounce circuit breaker."""
+        def rows(tab: str) -> list[dict]:
+            try:
+                return self.book.worksheet(tab).get_all_records()
+            except gspread.WorksheetNotFound:
+                return []
+        return rows("Leads"), rows("Drafts"), rows("Replies")
+
     def get_reminder_history(self) -> list[dict]:
         return self._ensure_tab("Reminders").get_all_records()
 

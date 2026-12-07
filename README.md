@@ -665,8 +665,37 @@ persist its drafts.
 | Gemini models | Repository variables `GEMINI_DRAFT_MODEL` / `GEMINI_CLASSIFY_MODEL`; unset uses the code defaults `gemini-2.5-flash` / `gemini-3.5-flash-lite` |
 | Gemini batching / pacing | `DRAFT_BATCH_SIZE` (default 5) and `GEMINI_MIN_INTERVAL_SECONDS` (default 12.5); add workflow env overrides if needed. Missing batch drafts are retried individually |
 | Campaign / packet | `target_term` and `campaign_start` in [config/campaign.yaml](config/campaign.yaml), and optional `PACKET_URL` |
+| Bounce circuit breaker | `BOUNCE_WINDOW_DAYS` (14), `BOUNCE_PAUSE_RATE` (0.05), `BOUNCE_MIN_SENDS` (50), `BOUNCE_SOURCE_LIMIT` (0.08), `BOUNCE_SOURCE_MIN_SENDS` (25); see [Bounce circuit breaker](#bounce-circuit-breaker) |
 
 Keep the volume caps in repository secrets, as confirmed by the maintainer.
+
+### Bounce circuit breaker
+
+Bounces are the fastest way to get the outreach account's mail filed as spam,
+for every recipient, not only the bad addresses. Google's
+[sender guidelines](https://support.google.com/a/answer/81126) expect bounce and
+complaint rates well under a few percent. So before `send` mails anything, it
+looks at the **first emails sent in the last 14 days** (follow-ups go to
+addresses that already took our mail, so they don't count). A bounce is a
+`bounce` row on `Replies` or a `Leads` status of `bounced`.
+
+| Situation | What `send` does |
+|---|---|
+| Over **5%** bounced, across at least **50** sends | Sends nothing this run, logs why, and emails the board once (logged on the `Reminders` tab) |
+| One lead source over **8%**, across at least **25** of its sends | Holds that source's first emails (`send_error` = `held: …`) and sends everything else. Held drafts stay approved and go out on the first run after the source recovers |
+| Fewer sends than that | Nothing. Ten sends with one bounce is noise, not a crisis |
+
+Why these numbers: 14 days is enough mail to judge at our volume, and short
+enough that a fixed source recovers within two weeks. 5% is where we're clearly
+in trouble rather than unlucky. 8% per source catches a bad source (for
+example, guessed alumni addresses) before it drags the whole account over 5%.
+
+There's nothing to reset. While paused nothing new goes out, so old bounces
+age out of the window and sending resumes by itself. To send anyway, run the
+`send` workflow by hand with **force** checked. The dashboard shows the rolling
+rate under "Performance by lead source", plus an alert while sending is paused
+or a source is held. Each setting in the Tuning table can be overridden with a
+workflow env var.
 
 ## Cost and limits
 
