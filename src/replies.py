@@ -468,10 +468,79 @@ classification is exactly one of:
                  or refers us to a specific colleague who can say yes
   neutral      — acknowledges without commitment ("will keep you in mind",
                  "circle back next year", forwarded internally with no answer)
-  negative     — declines, not a fit, wrong person with no referral, or asks us to stop
-  unsubscribe  — explicitly demands removal from the list
+  negative     — declines, not a fit, or wrong person with no referral
+  unsubscribe  — asks us to stop emailing them, or to be removed from the list
   ooo          — an out-of-office / automated absence notice
 Judge only what the sender wrote, not politeness."""
+
+
+# A reply that is essentially just "unsubscribe" needs no model to label it,
+# and catching it without Gemini means an unsubscribe is never lost to a missing
+# key or a failed call. Kept strict on purpose: the phrase must open the reply
+# and either end its sentence there or be nearly the whole reply, so "we don't
+# want to stop the conversation" or "unsubscribe me from the newsletter but
+# let's talk" never match.
+_UNSUB_PHRASE = (
+    r"(?:unsubscribe(?: me)?|opt(?: me)? out"
+    r"|remove me(?: from (?:your|this|the) (?:mailing |email |distribution |contact )?list)?"
+    r"|take me off (?:your|this|the) (?:mailing |email |distribution |contact )?list"
+    r"|stop (?:emailing|e-mailing|contacting|messaging|sending emails to|sending) me"
+    r"|(?:do not|don't|dont) (?:email|e-mail|contact|message) me(?: again)?"
+    r"|no more emails)"
+)
+_UNSUB_START = re.compile(
+    r"^(?:(?:hi|hello|hey|dear)\b[^,.!]{0,30}[,.!]\s*)?(?:please\s+)?"
+    + _UNSUB_PHRASE + r"(?:,?\s+(?:please|thanks?|thank you))?",
+    re.IGNORECASE,
+)
+# What may follow the phrase: nothing, a short sign-off, a phone's "Sent from
+# my iPhone", or a bare name. Anything else ("Unsubscribe? No, let's talk")
+# could change the meaning, so it is left for Gemini (or a person) to judge.
+_SIGN_OFF = re.compile(
+    r"^(?:thanks|thank you|thx|best|regards|best regards|kind regards|cheers|sincerely"
+    r"|sent from my)\b", re.IGNORECASE,
+)
+_NAME = re.compile(r"^[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,2}$")
+
+
+def looks_like_unsubscribe(text: str) -> bool:
+    """True when a reply is, in essence, only a request to stop emailing."""
+    text = re.sub(r"\s+", " ", (text or "").replace("\u2019", "'")).strip()
+    m = _UNSUB_START.match(text)
+    if not m:
+        return False
+    rest = text[m.end():]
+    if rest and rest[0].isalnum():
+        return False  # the phrase runs on: "unsubscribe me from the newsletter but..."
+    rest = rest.strip(" .!,;-")
+    return (not rest or bool(_NAME.match(rest))
+            or (bool(_SIGN_OFF.match(rest)) and len(rest.split()) <= 6))
+
+
+def apply_unsubscribe_keywords(records: list[ReplyRecord]) -> int:
+    """Label plain "unsubscribe" replies without Gemini. Returns how many changed."""
+    changed = 0
+    for r in records:
+        if (r.category == HUMAN and r.classification != ReplyClass.UNSUBSCRIBE.value
+                and looks_like_unsubscribe(r.snippet)):
+            r.classification = ReplyClass.UNSUBSCRIBE.value
+            r.classification_reason = "keyword: asked to unsubscribe"
+            changed += 1
+    return changed
+
+
+def suppression_rows(records: list[ReplyRecord]) -> list[tuple[str, str]]:
+    """(email, reason) for everyone who must never be emailed again: hard
+    bounces (classify_message only marks permanent failures as bounces) and
+    unsubscribe replies."""
+    rows: list[tuple[str, str]] = []
+    for r in records:
+        if r.category == BOUNCE:
+            reason = re.sub(r"\s+", " ", r.bounce_reason or "").strip()[:80]
+            rows.append((r.lead_email, f"hard bounce: {reason}" if reason else "hard bounce"))
+        elif r.category == HUMAN and r.classification == ReplyClass.UNSUBSCRIBE.value:
+            rows.append((r.lead_email, "unsubscribe reply"))
+    return rows
 
 
 def classify_sentiment(records: list[ReplyRecord]) -> None:
@@ -610,10 +679,15 @@ def sync_replies(sheets, *, since: date | None = None, classify: bool = True,
 
     if classify:
         classify_sentiment(records)
+    keyword_unsubs = apply_unsubscribe_keywords(records)
+    if keyword_unsubs:
+        log.info("Labeled %d replies 'unsubscribe' by keyword", keyword_unsubs)
+    to_suppress = suppression_rows(records)
 
     if dry_run:
         for r in records:
             print(f"{r.category:11s} {r.classification or '-':11s} {r.lead_email:45s} {r.subject[:60]}")
+        log.info("[DRY RUN] would add up to %d Suppression rows", len(to_suppress))
         return _summary(records, scan)
 
     sheets.replace_replies(records)
@@ -634,6 +708,11 @@ def sync_replies(sheets, *, since: date | None = None, classify: bool = True,
             continue
     changed = sheets.bulk_update_leads(updates)
     log.info("Updated %d lead rows from inbox scan", changed)
+
+    # Suppression is the permanent do-not-contact list; Leads can be archived
+    # between campaigns, so bounces and unsubscribes have to land here too.
+    added = sheets.add_suppressions(to_suppress)
+    log.info("Added %d Suppression rows (%d bounces/unsubscribes seen)", added, len(to_suppress))
 
     new_hot = sheets.new_hot_leads(_hot_lead_entries(records, leads))
     if new_hot:

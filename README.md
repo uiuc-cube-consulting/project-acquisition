@@ -638,11 +638,13 @@ persist its drafts.
 - After the send workflow, check the summary and `Replies`. The workflow's
   separate IMAP scan records human replies, auto-replies and bounces; Gemini
   labels human sentiment when available. Staff still respond to people manually.
-- For do-not-contact requests, add the address to `Suppression` and clear any
-  already-approved pending drafts for it. Preparation checks suppression, but
-  `cmd_send` currently does not recheck it. The inbox scan labels unsubscribes
-  but does not automatically add them to `Suppression` (tracked in
-  [#16](https://github.com/uiuc-cube-consulting/project-acquisition/issues/16)).
+- The inbox scan adds hard bounces (`hard bounce: <reason>`) and unsubscribe
+  replies (`unsubscribe reply`) to `Suppression` by itself, once each. A reply
+  that is just "unsubscribe", "remove me" or "stop emailing me" is caught by a
+  strict keyword match even when Gemini is unavailable; anything subtler needs
+  Gemini's `unsubscribe` label. For other do-not-contact requests, add the
+  address to `Suppression` by hand. Both `prepare` and `send` check it, so
+  pending drafts to that address are skipped.
 - Review Sheet metrics and the weekly HTML dashboard. A failed reply scan can
   leave metrics stale even when sending succeeds. Follow-ups are disabled unless
   `ENABLE_FOLLOW_UPS=1`; staff handle repeat outreach manually by default.
