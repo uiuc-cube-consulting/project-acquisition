@@ -73,6 +73,7 @@ DRAFTS_HEADERS = [
 HOT_LEADS_HEADERS = [
     "flagged_at", "name", "company", "email", "linkedin",
     "reply_excerpt", "thread_link", "owner", "next_step", "next_touch",
+    "brief",  # call-prep brief (src/brief.py); last so older rows keep their columns
 ]
 
 SUPPRESSION_HEADERS = ["email", "added_at", "reason"]
