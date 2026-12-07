@@ -15,6 +15,7 @@ from tempfile import mkdtemp
 import webbrowser
 
 from .metrics import compute
+from .models import LeadSource
 from .report import render_html
 from .schedule import CENTRAL
 
@@ -33,7 +34,7 @@ def generate_fixture_rows(seed: int = 36) -> dict[str, list[dict]]:
     def add(sent_at: str, *, status: str = "sent", replied_at: str = "") -> str:
         email = f"fixture-person-{len(leads):04d}@example.com"
         leads.append({"email": email, "sent_at": sent_at, "status": status,
-                      "replied_at": replied_at, "source": "fixture"})
+                      "replied_at": replied_at, "source": LeadSource.FIXTURE})
         drafts.append({"lead_email": email, "sent_at": sent_at,
                        "prepared_at": "2026-09-25T14:00:00Z",
                        "is_follow_up": False, "template_used": "business"})

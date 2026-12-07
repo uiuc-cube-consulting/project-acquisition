@@ -259,3 +259,62 @@ def test_automatic_timestamp_mirrored_on_lead_is_not_the_first_human_reply(auto_
     assert cell["replies"] == cell["classified_replies"] == 1
     assert cell["positive_reply_rate"] == 0
     assert result["time_to_first_reply"]["median_seconds"] == 7200
+
+
+# ---- issue #17: reply rate per template, and which sources count as discovery ----
+
+def tdraft(email, template, sent_at="2026-10-01T15:00:00+00:00", follow_up=False):
+    return {"lead_email": email, "template_used": template, "sent_at": sent_at,
+            "prepared_at": "2026-10-01T14:00:00+00:00",
+            "is_follow_up": "TRUE" if follow_up else "FALSE"}
+
+
+def test_by_template_keys_people_by_their_first_initial_email():
+    leads = [
+        {"email": "a@x.com", "source": "test", "status": "replied", "replied_at": "2026-10-02T15:00:00+00:00"},
+        {"email": "b@x.com", "source": "test"},
+        {"email": "c@x.com", "source": "test"},
+        {"email": "d@x.com", "source": "test"},
+    ]
+    drafts = [
+        tdraft("a@x.com", "business"),
+        # A later follow-up under another template must not move a@ or count twice.
+        tdraft("a@x.com", "technical_software", "2026-10-08T15:00:00+00:00", follow_up=True),
+        tdraft("b@x.com", "business"),
+        # c@ got two initial drafts (a re-send); the earliest one decides.
+        tdraft("c@x.com", "technical_software", "2026-10-03T15:00:00+00:00"),
+        tdraft("c@x.com", "business", "2026-10-05T15:00:00+00:00"),
+        tdraft("d@x.com", ""),
+    ]
+    replies = [{"lead_email": "a@x.com", "category": "human"}, bounce("b@x.com")]
+
+    m = compute(leads=leads, drafts=drafts, alumni=[], replies=replies)
+    rows = {r["label"]: r for r in m["reply"]["by_template"]}
+
+    assert set(rows) == {"business", "technical_software", "unknown"}
+    biz = rows["business"]
+    assert (biz["sent"], biz["delivered"], biz["bounced"], biz["replies"]) == (2, 1, 1, 1)
+    assert biz["reply_rate"] == 1.0  # 1 reply / 1 delivered
+    assert biz["bounce_rate"] == 0.5
+    assert (rows["technical_software"]["sent"], rows["technical_software"]["replies"]) == (1, 0)
+    assert rows["unknown"]["sent"] == 1
+    assert sum(r["sent"] for r in rows.values()) == m["deliverability"]["sent"]
+
+
+def test_by_template_empty_without_sends():
+    assert compute(leads=[], drafts=[], alumni=[])["reply"]["by_template"] == []
+
+
+def test_discovery_leads_count_only_apollo_search_profiles():
+    sources = {
+        "p@x.com": "prospects_sheet",
+        "c@x.com": "cube_alumni",        # was miscounted as discovery before #17
+        "i@x.com": "alumni_input",
+        "h@x.com": "hunter_enterprise",
+        "f@x.com": "fixture",
+        "t1@x.com": "tech_founders",       # Apollo profiles
+        "t2@x.com": "chicago_businesses",
+    }
+    leads = [{"email": e, "source": s} for e, s in sources.items()]
+    m = compute(leads=leads, drafts=[], alumni=[])
+    assert m["apollo"]["discovery_leads"] == 2

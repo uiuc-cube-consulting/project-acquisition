@@ -28,7 +28,7 @@ from google.oauth2.service_account import Credentials
 
 from .companies import CompanyRegistry
 from .env import env_int, env_str
-from .models import Draft, Lead, LeadStatus
+from .models import Draft, Lead, LeadSource, LeadStatus
 
 log = logging.getLogger(__name__)
 
@@ -252,7 +252,7 @@ class SheetClient:
                 location=str(keyed.get("location", "")).strip() or None,
                 is_uiuc_alum=is_alum,
                 schools=["University of Illinois Urbana-Champaign"] if is_alum else [],
-                source="prospects_sheet",
+                source=LeadSource.PROSPECTS_SHEET,
                 date_added=now,
             ))
         log.info("Loaded %d leads from the Prospects tab", len(out))
@@ -298,7 +298,7 @@ class SheetClient:
                     email=email,
                     is_uiuc_alum=True,
                     schools=["University of Illinois Urbana-Champaign"],
-                    source="alumni_input",
+                    source=LeadSource.ALUMNI_INPUT,
                     date_added=now,
                 ))
             elif email:

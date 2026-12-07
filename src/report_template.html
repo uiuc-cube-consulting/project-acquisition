@@ -364,6 +364,11 @@ footer code { font-size: 12px; background: var(--surface-1); border: 1px solid v
       <div class="always-table" id="segmentTable"></div>
     </section>
     <section class="card">
+      <h3>Performance by email template</h3>
+      <p class="note">Each person counts once, under the template of their first email; follow-ups are left out. Former CUBE members get a warmer CUBE-member version of the email, but are still listed here under their industry template.</p>
+      <div class="always-table" id="templateTable"></div>
+    </section>
+    <section class="card">
       <h3>Bounces by Apollo email status</h3>
       <p class="note">How sure Apollo was of each address when it gave it to us. "unknown" covers leads from before we recorded this and leads that came with an email already.</p>
       <div class="always-table" id="emailStatusTable"></div>
@@ -406,9 +411,17 @@ const prettySource = s => ({
   illinois_executives: "Apollo — Illinois execs",
   tech_founders: "Apollo — tech founders",
   prospects_sheet: "Prospects tab",
-  cube_alumni_sheet: "CUBE alumni sheet",
+  cube_alumni: "CUBE alumni sheet",
+  hunter_enterprise: "Hunter — big companies",
   unknown: "Unknown",
 }[s] || s.replace(/_/g, " "));
+const prettyTemplate = t => ({
+  business: "Business",
+  hybrid_product: "Hybrid / product",
+  technical_software: "Technical — software",
+  technical_engineering: "Technical — engineering",
+  unknown: "Unknown",
+}[t] || t.replace(/_/g, " "));
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fmtDate = iso => {
   if (!iso) return "—";
@@ -1085,6 +1098,14 @@ function renderCharts() {
     ]);
   });
   renderTable(seg, ["Source", "Sent", "Delivered", "Bounced", "Bounce rate", "Replies", "Reply rate"], rows);
+
+  /* Older snapshots predate by_template. */
+  renderTable(document.getElementById("templateTable"),
+    ["Template", "Sent", "Delivered", "Bounced", "Bounce rate", "Replies", "Reply rate"],
+    (M.reply.by_template || []).map(s => [
+      prettyTemplate(s.label), num(s.sent), num(s.delivered), num(s.bounced),
+      pct(s.bounce_rate), num(s.replies), pct(s.reply_rate),
+    ]));
 
   renderTable(document.getElementById("emailStatusTable"),
     ["Email status", "Sent", "Bounced", "Bounce rate"],

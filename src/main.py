@@ -45,7 +45,7 @@ from dotenv import load_dotenv
 from .dashboard import write_dashboard
 from .draft import draft_for_leads, draft_offline_for_leads, org_address_configured
 from .follow_up import prepare_follow_ups
-from .models import Lead, LeadStatus
+from .models import Lead, LeadSource, LeadStatus
 from .past_projects import PastProjectIndex
 from .scoring import Scorer
 from .sheets import MissingLeadRowsError, SheetClient
@@ -409,7 +409,7 @@ def cmd_prepare(dry_run: bool, force: bool = False) -> int:
             for c in alum_contacts:
                 ref = c.pop("_row", None)
                 candidates.append(
-                    candidate_from_contact(**c, is_uiuc_alum=True, source="alumni_input", ref=ref)
+                    candidate_from_contact(**c, is_uiuc_alum=True, source=LeadSource.ALUMNI_INPUT, ref=ref)
                 )
         elif alum_contacts:
             log.warning("%d alumni rows need an email lookup, but APOLLO_API_KEY is unset", len(alum_contacts))
@@ -985,7 +985,7 @@ def _dry_run_fixture_leads():
             location="Chicago, Illinois",
             is_uiuc_alum=True,
             schools=["University of Illinois Urbana-Champaign"],
-            source="fixture",
+            source=LeadSource.FIXTURE,
         ),
         Lead(
             name="Casey Sample",
@@ -996,7 +996,7 @@ def _dry_run_fixture_leads():
             location="Chicago, Illinois",
             is_uiuc_alum=True,
             is_cube_member=True,
-            source="fixture",
+            source=LeadSource.FIXTURE,
         ),
         Lead(
             name="Riley Placeholder",
@@ -1006,7 +1006,7 @@ def _dry_run_fixture_leads():
             industry="Computer Software",
             location="San Francisco, CA",
             is_uiuc_alum=True,
-            source="fixture",
+            source=LeadSource.FIXTURE,
         ),
         Lead(
             name="Avery Demo",
@@ -1015,7 +1015,7 @@ def _dry_run_fixture_leads():
             email="avery.demo@mobile.example.com",
             industry="Mobile SaaS",
             location="Chicago, Illinois",
-            source="fixture",
+            source=LeadSource.FIXTURE,
         ),
         Lead(
             name="Morgan Fiction",
@@ -1024,7 +1024,7 @@ def _dry_run_fixture_leads():
             email="morgan.fiction@robotics.example.com",
             industry="Robotics",
             location="Champaign, Illinois",
-            source="fixture",
+            source=LeadSource.FIXTURE,
         ),
         Lead(
             name="Taylor Placeholder",
@@ -1033,7 +1033,7 @@ def _dry_run_fixture_leads():
             email="taylor.placeholder@finance.example.com",
             industry="Financial Services",
             location="Chicago, Illinois",
-            source="fixture",
+            source=LeadSource.FIXTURE,
         ),
         Lead(
             name="Jamie Sample",
@@ -1042,7 +1042,7 @@ def _dry_run_fixture_leads():
             email="jamie.sample@cloud.example.com",
             industry="Computer Software",
             location="Austin, Texas",
-            source="fixture",
+            source=LeadSource.FIXTURE,
         ),
     ]
 

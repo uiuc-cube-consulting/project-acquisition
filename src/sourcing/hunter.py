@@ -28,7 +28,7 @@ import requests
 
 from ..companies import CompanyRegistry
 from ..env import env_int
-from ..models import Lead
+from ..models import Lead, LeadSource
 from .enterprise import targets_for_today
 
 log = logging.getLogger(__name__)
@@ -199,6 +199,6 @@ def _to_lead(e: dict[str, Any], target: dict[str, str]) -> Lead:
         company=target["name"],
         email=e["value"],
         linkedin=e.get("linkedin"),
-        source="hunter_enterprise",
+        source=LeadSource.HUNTER_ENTERPRISE,
         date_added=datetime.now(timezone.utc),
     )
