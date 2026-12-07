@@ -73,8 +73,14 @@ DRAFTS_HEADERS = [
 HOT_LEADS_HEADERS = [
     "flagged_at", "name", "company", "email", "linkedin",
     "reply_excerpt", "thread_link", "owner", "next_step", "next_touch",
-    "brief",  # call-prep brief (src/brief.py); last so older rows keep their columns
+    "brief",  # call-prep brief (src/brief.py)
+    # Conversation stages (src/stages.py). New columns always go last, so
+    # older rows keep their positions.
+    "stage", "stage_updated_at", "lost_reason",
 ]
+
+# Appended by `sync_stages` each time a Hot Lead's stage changes.
+STAGE_HISTORY_HEADERS = ["email", "from", "to", "at"]
 
 SUPPRESSION_HEADERS = ["email", "added_at", "reason"]
 
@@ -136,6 +142,7 @@ TAB_HEADERS = {
     "Replies": REPLIES_HEADERS,
     "Runs": RUNS_HEADERS,
     "Companies": COMPANIES_HEADERS,
+    "Stage History": STAGE_HISTORY_HEADERS,
 }
 
 
@@ -211,6 +218,10 @@ class SheetClient:
         existing = {ws.title for ws in self.book.worksheets()}
         for tab in TAB_HEADERS:
             self.ensure_headers(tab, exists=tab in existing)
+        try:
+            self.set_stage_dropdown()
+        except Exception as exc:  # a dropdown is a nicety; never fail prepare over it
+            log.warning("Could not set the Hot Leads stage dropdown: %s", exc)
         # Drop "Sheet1" default if present
         if "Sheet1" in existing and len(existing) > 1:
             try:
@@ -642,10 +653,48 @@ class SheetClient:
         never overwritten."""
         if entries:
             self._ensure_tab("Hot Leads").append_rows(
-                [[_now_iso() if h == "flagged_at" else e.get(h, "") for h in HOT_LEADS_HEADERS]
+                [[_now_iso() if h in ("flagged_at", "stage_updated_at") and not e.get(h)
+                  else e.get(h, "") for h in HOT_LEADS_HEADERS]
                  for e in entries],
                 value_input_option="USER_ENTERED",
             )
+
+    def set_stage_dropdown(self) -> None:
+        """Data validation on Hot Leads `stage`: a dropdown of the stages, and
+        typed values that aren't one are rejected. Idempotent."""
+        from .stages import STAGES
+
+        ws = self._ensure_tab("Hot Leads")
+        col = HOT_LEADS_HEADERS.index("stage")
+        self.book.batch_update({"requests": [{"setDataValidation": {
+            "range": {"sheetId": ws.id, "startRowIndex": 1,
+                      "startColumnIndex": col, "endColumnIndex": col + 1},
+            "rule": {
+                "condition": {"type": "ONE_OF_LIST",
+                              "values": [{"userEnteredValue": s} for s in STAGES]},
+                "strict": True, "showCustomUi": True,
+            },
+        }}]})
+
+    def get_stage_history(self) -> list[dict]:
+        return self._ensure_tab("Stage History").get_all_records()
+
+    def append_stage_history(self, rows: list[list[str]]) -> None:
+        if rows:
+            ws = self._ensure_tab("Stage History")
+            retry_sheet_write(lambda: ws.append_rows(rows, value_input_option="RAW"))
+
+    def update_hot_lead_cells(self, updates: dict[int, dict[str, str]]) -> None:
+        """Write {sheet row: {column: value}} on Hot Leads in one batch."""
+        payload = []
+        for row, fields in updates.items():
+            for key, value in fields.items():
+                cell = gspread.utils.rowcol_to_a1(row, HOT_LEADS_HEADERS.index(key) + 1)
+                payload.append({"range": f"'Hot Leads'!{cell}", "values": [[value]]})
+        if payload:
+            retry_sheet_write(lambda: self.book.values_batch_update({
+                "valueInputOption": "RAW", "data": payload,
+            }))
 
     def get_hot_leads(self) -> list[dict]:
         return self._ensure_tab("Hot Leads").get_all_records()

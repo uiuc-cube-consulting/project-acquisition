@@ -612,6 +612,7 @@ def _hot_lead_entries(records: list[ReplyRecord], leads: list[dict]) -> list[dic
             "reply_excerpt": r.snippet[:500],
             "thread_link": gmail_link(r.message_id),
             "reason": r.classification_reason,
+            "stage": "replied",  # see src/stages.py
         })
     return entries
 
@@ -735,6 +736,14 @@ def sync_replies(sheets, *, since: date | None = None, classify: bool = True,
         send_hot_lead_alert(new_hot, sheet_id=sheets.sheet_id, sender=sender)
         sheets.append_hot_leads(new_hot)
     log.info("Added %d new hot leads", len(new_hot))
+
+    # Record any stage the board changed on Hot Leads since the last run.
+    try:
+        from .stages import sync_stages
+
+        sync_stages(sheets)
+    except Exception as exc:
+        log.warning("Stage sync failed (non-fatal): %s", exc)
     return _summary(records, scan)
 
 

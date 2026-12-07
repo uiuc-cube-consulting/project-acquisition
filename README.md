@@ -247,6 +247,36 @@ and to phrase anything uncertain as a question. Output is capped (3 ideas,
 configured or fails, the alert still goes out with the other three sections.
 `GEMINI_BRIEF_MODEL` picks the model (default `gemini-2.5-flash`).
 
+### Conversation stages: from reply to signed project
+
+Tracking used to stop at the first reply. Now each Hot Lead has a **`stage`**
+dropdown, and the board moves it along as the conversation goes:
+
+| Stage | Means |
+|---|---|
+| `replied` | They wrote back positively. Every new hot lead starts here |
+| `call scheduled` | A first call is on the calendar |
+| `call held` | We've had the call |
+| `proposal sent` | They have a written project proposal |
+| `signed` | They committed to a project. Also sets their `Leads` status to `closed`, so they leave every other queue |
+| `lost` | It's not happening. Say why in `lost_reason` |
+| `not now` | Interested, but not this semester. Revisit later |
+
+Only change the dropdown; the bot fills in the dates. On every `replies` run
+(weekdays, after `send`) and every dashboard build, it compares each row with
+the last stage recorded on the `Stage History` tab. Each change is logged there
+once and stamped on the row's `stage_updated_at`. `signed`, `lost` and
+`not now` end the conversation, so the follow-through reminders stop for that
+lead. Rows from before stages existed are set to `replied` as of when they were
+flagged.
+
+The dashboard's **After the first reply** section shows, for hot leads flagged
+this campaign: the funnel (replied → call → proposal → signed) with the
+conversion between steps, the median days spent in each stage, conversations
+stuck in one open stage for more than 14 days (`STAGE_STALLED_DAYS`), and which
+templates and lead sources the signed projects came from. The stalled list
+shows the company, never the person, because the dashboard is public.
+
 ### Hot Lead follow-through reminders
 
 `python -m src.main remind` emails the board the Hot Leads that need a nudge
@@ -367,7 +397,8 @@ separately when metrics are refreshed, bringing the total to ten.
 | `Companies` | Company names/domains excluded during preparation |
 | `Replies` | Inbox scan results, one row per person per category; rebuilt on a live scan |
 | `Runs` | Preparation sourcing, reveal and draft counts |
-| `Hot Leads` | One row per positive reply, added by the inbox scan; `owner` and `next_step` are for the board |
+| `Hot Leads` | One row per positive reply, added by the inbox scan; `owner`, `next_step`, `next_touch`, `stage` and `lost_reason` are for the board |
+| `Stage History` | Written by the bot: one row each time a Hot Lead's `stage` changes (`email, from, to, at`). Don't edit |
 | `Dashboard` | Aggregate Sheet metrics, written separately |
 
 There is no `Approvals` entry in `TAB_HEADERS`; approval uses `Drafts.approved`.
