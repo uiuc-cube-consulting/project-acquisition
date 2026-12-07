@@ -34,12 +34,14 @@ def send_daily_summary(sent_count: int, follow_ups: int, drafts_pending: int | N
         "",
         f"  Sent today:                    {sent_count}",
         f"  Follow-ups sent:               {follow_ups}",
-        f"  {gave_up} drafts gave up after {max_attempts} attempts",
         f"  Drafts approved + still pending: {drafts_pending if drafts_pending is not None else 'unknown'}",
         "",
         "Review drafts and set 'approved' to yes on the ones to send next:",
         f"  {sheet_url}",
     ])
+    if gave_up:
+        body += (f"\n\n{gave_up} draft(s) failed {max_attempts} times and will not be retried. "
+                 "Fix them in the Drafts tab and clear send_attempts to try again.")
     if unrecorded:
         body += "\n\nSent but not recorded — check the Sheet\n" + "\n".join(unrecorded)
     GmailSender(send_interval_seconds=0).send(

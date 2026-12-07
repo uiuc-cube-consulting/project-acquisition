@@ -6,7 +6,7 @@ import pytest
 
 from src.gmail_send import is_permanent_recipient_error
 from src.models import Draft, TemplateType
-from src.sheets import DRAFTS_HEADERS, TAB_HEADERS, SheetClient, _draft_to_row
+from src.sheets import DRAFTS_HEADERS, SheetClient, _draft_to_row
 from src import main, gmail_send
 
 
@@ -86,6 +86,7 @@ def test_send_records_failed_attempt_and_summary(monkeypatch, permanent):
                   template_used=TemplateType.BUSINESS, subject="Hello", body="Body",
                   approved=True, send_attempts=0 if permanent else 2)
     sheets.drafts_activity_today = lambda: (0, 0)
+    sheets.ensure_headers = MagicMock()
     sheets.list_approved_pending = lambda: [(2, draft)]
     sheets.get_sent_emails = lambda: set()
     sheets.get_suppression_emails = lambda: set()
@@ -106,3 +107,27 @@ def test_send_records_failed_attempt_and_summary(monkeypatch, permanent):
     assert update["send_error"].startswith("permanent:") is permanent
     if not permanent:
         assert summary.call_args.kwargs["gave_up"] == 1
+
+
+def test_send_attempts_cell_tolerates_junk():
+    from src.sheets import _send_attempts
+    assert _send_attempts({"send_attempts": "abc"}) == 0
+    assert _send_attempts({"send_attempts": " 2 "}) == 2
+    assert _send_attempts({}) == 0
+
+
+def test_send_widens_drafts_tab_before_writing(monkeypatch):
+    calls = []
+    sheets = object.__new__(SheetClient)
+    sheets.ensure_headers = lambda tab: calls.append(tab)
+    sheets.drafts_activity_today = lambda: (0, 0)
+    sheets.list_approved_pending = lambda: []
+    sheets.get_sent_emails = lambda: set()
+    sheets.get_suppression_emails = lambda: set()
+    sheets.bulk_update_drafts = MagicMock()
+    sheets.bulk_update_leads = MagicMock()
+    monkeypatch.setattr(main, "SheetClient", lambda: sheets)
+    monkeypatch.setattr(gmail_send, "GmailSender", lambda: MagicMock())
+    monkeypatch.setattr(main, "_refresh_dashboard", lambda _: None)
+    main.cmd_send(dry_run=False, force=True)
+    assert calls == ["Drafts"]

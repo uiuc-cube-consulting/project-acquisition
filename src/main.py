@@ -721,6 +721,14 @@ def cmd_send(dry_run: bool, force: bool = False) -> int:
     remaining = max(0, cap - sent_today)
 
     # Approval is the `approved` column in the Drafts tab (set it to yes/TRUE).
+    if not dry_run:
+        # A fallback send slot can beat that day's prepare (which bootstraps),
+        # and writing send_attempts past the tab's last column would fail the
+        # whole bookkeeping batch, sent_at included.
+        try:
+            sheets.ensure_headers("Drafts")
+        except Exception as exc:
+            log.warning("Could not check the Drafts header row: %s", exc)
     approved = sheets.list_approved_pending()
     # Guard: never email anyone already contacted (skip duplicate approved drafts),
     # and dedupe within this batch — protects against double-sends.

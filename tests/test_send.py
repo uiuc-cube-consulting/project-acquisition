@@ -39,6 +39,9 @@ class FakeSheets:
     def drafts_activity_today(self):
         return 0, 0
 
+    def ensure_headers(self, tab):
+        pass
+
     def list_approved_pending(self):
         return [(i, d) for i, d in FakeSheets.drafts if i not in self.sent_rows]
 

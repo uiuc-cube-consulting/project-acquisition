@@ -190,21 +190,26 @@ class SheetClient:
                 emails.add(email)
         return companies, emails
 
+    def ensure_headers(self, tab: str, exists: bool = True) -> None:
+        """Create `tab` if needed and make its header row match TAB_HEADERS."""
+        headers = TAB_HEADERS[tab]
+        if not exists:
+            ws = self.book.add_worksheet(title=tab, rows=1000, cols=len(headers))
+        else:
+            ws = self.book.worksheet(tab)
+        current_headers = ws.row_values(1)
+        if current_headers != headers:
+            # Tabs were created exactly as wide as their headers, and a
+            # header write past the last column fails with a grid error.
+            if ws.col_count < len(headers):
+                ws.add_cols(len(headers) - ws.col_count)
+            ws.update("A1", [headers])
+
     def bootstrap(self) -> None:
         """Create any missing tabs + set the header row."""
         existing = {ws.title for ws in self.book.worksheets()}
-        for tab, headers in TAB_HEADERS.items():
-            if tab not in existing:
-                ws = self.book.add_worksheet(title=tab, rows=1000, cols=len(headers))
-            else:
-                ws = self.book.worksheet(tab)
-            current_headers = ws.row_values(1)
-            if current_headers != headers:
-                # Tabs were created exactly as wide as their headers, and a
-                # header write past the last column fails with a grid error.
-                if ws.col_count < len(headers):
-                    ws.add_cols(len(headers) - ws.col_count)
-                ws.update("A1", [headers])
+        for tab in TAB_HEADERS:
+            self.ensure_headers(tab, exists=tab in existing)
         # Drop "Sheet1" default if present
         if "Sheet1" in existing and len(existing) > 1:
             try:
@@ -548,7 +553,7 @@ class SheetClient:
         max_attempts = max(1, env_int("MAX_SEND_ATTEMPTS", 3))
         for i, row in enumerate(records, start=2):
             error = str(row.get("send_error") or "").strip().lower()
-            attempts = int(row.get("send_attempts") or 0)
+            attempts = _send_attempts(row)
             if (error.startswith(("skipped:", "permanent:"))
                     or attempts >= max_attempts):
                 continue
@@ -580,7 +585,7 @@ class SheetClient:
         row = ws.get_all_records()[row_index - 2]
         self.bulk_update_drafts({row_index: {
             "send_error": error[:500],
-            "send_attempts": int(row.get("send_attempts") or 0) + 1,
+            "send_attempts": _send_attempts(row) + 1,
         }})
 
     def approve_draft_rows(self, row_indices: Iterable[int]) -> int:
@@ -681,6 +686,14 @@ def _lead_to_row(l: Lead) -> list:
     ]
 
 
+def _send_attempts(row: dict) -> int:
+    """Parse the Drafts `send_attempts` cell; blank or hand-edited junk counts as 0."""
+    try:
+        return max(0, int(str(row.get("send_attempts") or 0).strip() or 0))
+    except ValueError:
+        return 0
+
+
 def _draft_to_row(d: Draft) -> list:
     return [
         d.prepared_at.isoformat(timespec="seconds"),
@@ -709,7 +722,7 @@ def _row_to_draft(row: dict) -> Draft:
         in_reply_to=row.get("in_reply_to") or None,
         message_id=row.get("message_id") or None,
         send_error=row.get("send_error") or None,
-        send_attempts=int(row.get("send_attempts") or 0),
+        send_attempts=_send_attempts(row),
     )
 
 
