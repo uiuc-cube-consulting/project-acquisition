@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T03:47:55+00:00",
+  "generated_at": "2026-12-08T02:57:37+00:00",
   "campaign": {
     "start": "2026-08-18",
     "sent": 515,
@@ -242,6 +242,134 @@
     ],
     "name": "Spring 2027",
     "target_non_alumni_share": 0.65
+  },
+  "pipeline": {
+    "hot_leads": 15,
+    "funnel": [
+      {
+        "stage": "Replied",
+        "count": 15,
+        "from_prev": null
+      },
+      {
+        "stage": "Call",
+        "count": 0,
+        "from_prev": 0.0
+      },
+      {
+        "stage": "Proposal",
+        "count": 0,
+        "from_prev": null
+      },
+      {
+        "stage": "Signed",
+        "count": 0,
+        "from_prev": null
+      }
+    ],
+    "by_stage": [
+      {
+        "stage": "replied",
+        "count": 15
+      }
+    ],
+    "median_days": [],
+    "stalled_days": 14,
+    "stalled": [
+      {
+        "company": "Industrial Outdoor Ventures",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "Hiffman National",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "Crowe",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "ExxonMobil",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "Medline",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "PwC",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "EY",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "HIJNX",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "SwiftCall",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "VerityXR",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "Provisio",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "J.P. Morgan Private Bank",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "Virtualan Software, LLC",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "Centre Construction Group",
+        "stage": "replied",
+        "days": 41,
+        "owner_set": false
+      },
+      {
+        "company": "Science Olympiad, Inc.",
+        "stage": "replied",
+        "days": 29,
+        "owner_set": false
+      }
+    ],
+    "signed": 0,
+    "signed_by_template": [],
+    "signed_by_source": []
   },
   "reply_timing": {
     "timezone": "America/Chicago",
@@ -1789,7 +1917,7 @@
   "window": {
     "first_send": "2026-06-21",
     "last_send": "2026-11-05",
-    "weekdays": 117
+    "weekdays": 122
   },
   "headline": {
     "emails_sent": 1006,
@@ -1800,10 +1928,10 @@
     "follow_ups_sent": 5,
     "last_7": 0,
     "prior_7": 0,
-    "last_30": 42,
+    "last_30": 0,
     "active_days": 80,
     "avg_per_active_day": 12.6,
-    "day_coverage": 0.6837606837606838,
+    "day_coverage": 0.6557377049180327,
     "alumni_share": 0.44155844155844154
   },
   "reply": {
@@ -1937,6 +2065,44 @@
         "bounce_rate": 0.0
       }
     ],
+    "by_template": [
+      {
+        "label": "business",
+        "sent": 717,
+        "delivered": 667,
+        "bounced": 50,
+        "replies": 18,
+        "reply_rate": 0.026986506746626688,
+        "bounce_rate": 0.0697350069735007
+      },
+      {
+        "label": "technical_software",
+        "sent": 235,
+        "delivered": 227,
+        "bounced": 8,
+        "replies": 6,
+        "reply_rate": 0.02643171806167401,
+        "bounce_rate": 0.03404255319148936
+      },
+      {
+        "label": "technical_engineering",
+        "sent": 43,
+        "delivered": 42,
+        "bounced": 1,
+        "replies": 3,
+        "reply_rate": 0.07142857142857142,
+        "bounce_rate": 0.023255813953488372
+      },
+      {
+        "label": "hybrid_product",
+        "sent": 6,
+        "delivered": 6,
+        "bounced": 0,
+        "replies": 0,
+        "reply_rate": 0.0,
+        "bounce_rate": 0.0
+      }
+    ],
     "by_email_status": [
       {
         "label": "unknown",
@@ -1963,7 +2129,21 @@
     "delivered": 942,
     "bounced": 59,
     "bounce_rate": 0.058941058941058944,
-    "delivered_rate": 0.9410589410589411
+    "delivered_rate": 0.9410589410589411,
+    "breaker": {
+      "window_days": 14,
+      "sent": 0,
+      "bounced": 0,
+      "rate": null,
+      "paused": false,
+      "held_sources": [],
+      "reason": "",
+      "pause_rate": 0.05,
+      "min_sends": 50,
+      "source_limit": 0.08,
+      "by_source": [],
+      "held_drafts": 0
+    }
   },
   "apollo": {
     "find_rate": 0.4218289085545723,
@@ -1988,8 +2168,8 @@
       }
     ],
     "alumni_rows": 612,
-    "discovery_leads": 562,
-    "runs_logged": 74,
+    "discovery_leads": 526,
+    "runs_logged": 79,
     "bounced": 59,
     "bounce_rate": 0.058941058941058944,
     "deliverable_rate": 0.9410589410589411,
@@ -2176,6 +2356,12 @@
       {
         "week_start": "2026-11-30",
         "label": "Nov 30",
+        "sent": 0,
+        "drafted": 0
+      },
+      {
+        "week_start": "2026-12-07",
+        "label": "Dec 7",
         "sent": 0,
         "drafted": 0
       }
@@ -2518,7 +2704,7 @@
         "count": 2
       }
     ],
-    "suppressed": 3
+    "suppressed": 62
   },
   "companies": {
     "distinct": 910,
@@ -2536,7 +2722,7 @@
         "count": 7
       },
       {
-        "label": "Medline",
+        "label": "Microsoft",
         "count": 5
       },
       {
@@ -2544,19 +2730,19 @@
         "count": 5
       },
       {
-        "label": "Microsoft",
-        "count": 5
-      },
-      {
         "label": "RSM US LLP",
         "count": 5
       },
       {
-        "label": "bp",
-        "count": 4
+        "label": "Medline",
+        "count": 5
       },
       {
         "label": "HealthScape Advisors, a Chartis Company",
+        "count": 4
+      },
+      {
+        "label": "bp",
         "count": 4
       },
       {
@@ -2564,15 +2750,15 @@
         "count": 4
       },
       {
-        "label": "Grainger",
-        "count": 3
-      },
-      {
-        "label": "Capital One",
+        "label": "Northwestern Medicine",
         "count": 3
       },
       {
         "label": "Goldman Sachs",
+        "count": 3
+      },
+      {
+        "label": "Grainger",
         "count": 3
       }
     ]
@@ -2741,7 +2927,7 @@
         "count": 7
       },
       {
-        "label": "Medline",
+        "label": "Microsoft",
         "count": 5
       },
       {
@@ -2749,7 +2935,7 @@
         "count": 5
       },
       {
-        "label": "Microsoft",
+        "label": "Medline",
         "count": 5
       },
       {
@@ -2761,15 +2947,7 @@
         "count": 4
       },
       {
-        "label": "HealthScape Advisors, a Chartis Company",
-        "count": 3
-      },
-      {
-        "label": "Grainger",
-        "count": 3
-      },
-      {
-        "label": "Capital One",
+        "label": "Northwestern Medicine",
         "count": 3
       },
       {
@@ -2777,7 +2955,15 @@
         "count": 3
       },
       {
-        "label": "Northern Trust",
+        "label": "Grainger",
+        "count": 3
+      },
+      {
+        "label": "HealthScape Advisors, a Chartis Company",
+        "count": 3
+      },
+      {
+        "label": "Chicago Trading Company",
         "count": 3
       }
     ]
@@ -2786,8 +2972,8 @@
     "bench_ready": 0,
     "bench_unlooked": 4,
     "projected_contacts": 1,
-    "daily_pace": 1.9,
-    "business_days_left": 0.5,
+    "daily_pace": 15.0,
+    "business_days_left": 0.1,
     "awaiting_approval": 4,
     "approved_unsent": 1,
     "stale_follow_up_drafts": 167
