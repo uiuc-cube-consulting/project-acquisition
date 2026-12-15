@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T02:57:37+00:00",
+  "generated_at": "2026-12-15T10:46:44+00:00",
   "campaign": {
     "start": "2026-08-18",
     "sent": 515,
@@ -279,91 +279,91 @@
       {
         "company": "Industrial Outdoor Ventures",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "Hiffman National",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "Crowe",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "ExxonMobil",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "Medline",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "PwC",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "EY",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "HIJNX",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "SwiftCall",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "VerityXR",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "Provisio",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "J.P. Morgan Private Bank",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "Virtualan Software, LLC",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "Centre Construction Group",
         "stage": "replied",
-        "days": 41,
+        "days": 48,
         "owner_set": false
       },
       {
         "company": "Science Olympiad, Inc.",
         "stage": "replied",
-        "days": 29,
+        "days": 36,
         "owner_set": false
       }
     ],
@@ -1917,7 +1917,7 @@
   "window": {
     "first_send": "2026-06-21",
     "last_send": "2026-11-05",
-    "weekdays": 122
+    "weekdays": 127
   },
   "headline": {
     "emails_sent": 1006,
@@ -1931,7 +1931,7 @@
     "last_30": 0,
     "active_days": 80,
     "avg_per_active_day": 12.6,
-    "day_coverage": 0.6557377049180327,
+    "day_coverage": 0.6299212598425197,
     "alumni_share": 0.44155844155844154
   },
   "reply": {
@@ -2169,7 +2169,7 @@
     ],
     "alumni_rows": 612,
     "discovery_leads": 526,
-    "runs_logged": 79,
+    "runs_logged": 84,
     "bounced": 59,
     "bounce_rate": 0.058941058941058944,
     "deliverable_rate": 0.9410589410589411,
@@ -2362,6 +2362,12 @@
       {
         "week_start": "2026-12-07",
         "label": "Dec 7",
+        "sent": 0,
+        "drafted": 0
+      },
+      {
+        "week_start": "2026-12-14",
+        "label": "Dec 14",
         "sent": 0,
         "drafted": 0
       }
@@ -2730,11 +2736,11 @@
         "count": 5
       },
       {
-        "label": "RSM US LLP",
+        "label": "Medline",
         "count": 5
       },
       {
-        "label": "Medline",
+        "label": "RSM",
         "count": 5
       },
       {
@@ -2750,7 +2756,7 @@
         "count": 4
       },
       {
-        "label": "Northwestern Medicine",
+        "label": "FTI Consulting",
         "count": 3
       },
       {
@@ -2758,7 +2764,7 @@
         "count": 3
       },
       {
-        "label": "Grainger",
+        "label": "Northwestern Medicine",
         "count": 3
       }
     ]
@@ -2947,7 +2953,7 @@
         "count": 4
       },
       {
-        "label": "Northwestern Medicine",
+        "label": "FTI Consulting",
         "count": 3
       },
       {
@@ -2955,7 +2961,7 @@
         "count": 3
       },
       {
-        "label": "Grainger",
+        "label": "Northwestern Medicine",
         "count": 3
       },
       {
@@ -2963,7 +2969,7 @@
         "count": 3
       },
       {
-        "label": "Chicago Trading Company",
+        "label": "Accenture",
         "count": 3
       }
     ]
