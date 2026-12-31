@@ -41,6 +41,28 @@ class MissingLeadRowsError(RuntimeError):
         super().__init__(f"No Leads row for: {', '.join(sorted(emails))}")
 
 
+class QuotaRetryHTTPClient(gspread.HTTPClient):
+    """Waits out Google's per-minute Sheets quota instead of crashing the run.
+
+    Every read and write goes through here. Only HTTP 429 is retried: Google
+    rejects those before doing anything, so repeating one can never append a
+    row twice. The waits add up to just over the 60-second quota window.
+    """
+
+    WAITS = (5, 10, 20, 30)
+
+    def request(self, *args, **kwargs):
+        for wait in self.WAITS:
+            try:
+                return super().request(*args, **kwargs)
+            except gspread.exceptions.APIError as exc:
+                if exc.response.status_code != 429:
+                    raise
+                log.warning("Sheets quota hit (429); retrying in %ds", wait)
+                time.sleep(wait)
+        return super().request(*args, **kwargs)
+
+
 def retry_sheet_write(write):
     """Retry idempotent Sheets writes on quota errors, at most four attempts."""
     for attempt in range(4):
@@ -167,7 +189,7 @@ class SheetClient:
     ) -> None:
         info = service_account_info or load_service_account_info()
         creds = Credentials.from_service_account_info(info, scopes=SCOPES)
-        self.gc = gspread.authorize(creds)
+        self.gc = gspread.authorize(creds, http_client=QuotaRetryHTTPClient)
         self.sheet_id = sheet_id or os.environ["SHEET_ID"]
         self.book = self.gc.open_by_key(self.sheet_id)
 
