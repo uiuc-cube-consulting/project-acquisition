@@ -2,10 +2,10 @@
 
 Automates CUBE's weekday client outreach: sources fresh leads, drafts personalized cold emails, writes pre-approved drafts to a Google Sheet, and sends approved, unsent rows via Gmail — then emails you a short summary. Afterwards it reads the mailbox (read-only) to record who replied, who bounced, and who was out of office, and turns all of it into a metrics dashboard.
 
-## Current campaign: Spring 2027
+## Current campaign: Fall 2027
 
-Outreach runs a semester ahead — the Fall 2026 cycle is underway, so these emails
-source projects for **Spring 2027**. `TARGET_TERM`, `CAMPAIGN_START`,
+Outreach runs a semester ahead — the Spring 2027 cycle is underway, so these emails
+source projects for **Fall 2027**. `TARGET_TERM`, `CAMPAIGN_START`,
 `ALUMNI_TARGET_SHARE` and `ENTERPRISE_TARGET_SHARE` live in
 [config/campaign.yaml](config/campaign.yaml), the single source of truth for the
 current campaign; an environment variable of the same name still overrides it
@@ -13,8 +13,8 @@ for one-off runs. The other settings below are workflow env values:
 
 | Setting | Value | Effect |
 |---|---|---|
-| `TARGET_TERM` | `Spring 2027` | Named in the subject line and twice in the body. Substituted in Python, never by the model, so it cannot be paraphrased away. |
-| `CAMPAIGN_START` | `2026-08-18` | Anyone first emailed on/after this date counts toward the Spring 2027 numbers on the dashboard. |
+| `TARGET_TERM` | `Fall 2027` | Named in the subject line and twice in the body. Substituted in Python, never by the model, so it cannot be paraphrased away. |
+| `CAMPAIGN_START` | `2026-12-21` | Anyone first emailed on/after this date counts toward the Fall 2027 numbers on the dashboard. |
 | `ALUMNI_TARGET_SHARE` | `0.35` | 35% of each batch to UIUC alumni, **65% to everyone else**. |
 | `ENTERPRISE_TARGET_SHARE` | `0.35` | 35% of each batch reserved for big, well-known companies (see below). |
 | `ENTERPRISE_COMPANIES_PER_RUN` | `12` | How many uncontacted companies from `config/enterprise_targets.yaml` to search per run. |
